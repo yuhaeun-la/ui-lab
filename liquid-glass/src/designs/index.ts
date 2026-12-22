@@ -1,3 +1,4 @@
 import type { Design } from '../shared/types';
+import { pebbles } from './pebbles';
 
-export const DESIGNS: readonly Design[] = [];
+export const DESIGNS: readonly Design[] = [pebbles];
