@@ -23,3 +23,14 @@
 .lab-pair figure { margin: 0; flex: 1 1 200px; max-width: 300px; }
 .lab-pair img { display: block; width: 100%; border-radius: 20px; }
 .lab-pair figcaption { margin-top: 8px; color: #666; font-size: 14px; }
+
+.lab-demo { margin: 24px 0 32px; }
+.lab-demo iframe {
+  display: block;
+  max-width: 100%;
+  border: 0;
+  border-radius: 28px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.18);
+  background: #ddd;
+}
+.lab-demo p { margin: 12px 0 0; color: #666; font-size: 14px; max-width: 34em; }

@@ -1,6 +1,6 @@
 # UI 실험실
 
-화면 하나를 정해 놓고 여러 방식으로 만들어 보는 기록입니다. 글은 블로그에 있습니다: <https://yuhaeun-la.github.io/ui-lab/>
+화면 하나를 정해 놓고 여러 방식으로 만들어 보는 기록입니다. 글은 블로그에 있고, 글마다 브라우저에서 직접 만져 볼 수 있는 화면이 들어 있습니다: <https://yuhaeun-la.github.io/ui-lab/>
 
 ## 첫 주제: 유리 구를 밀어 올리는 웰컴 화면
 
@@ -14,6 +14,7 @@
 ## 폴더
 
 - `liquid-glass/`: 앱 소스 (Expo, React Native Skia, Reanimated, Gesture Handler)
+- `demo/`: 앱을 브라우저용으로 내보낸 결과 (블로그 글에 끼워 넣는 화면)
 - `_posts/`: 화면마다 하나씩 쓴 글
 - `assets/lab/`: 글에 넣은 캡처와 녹화
 
