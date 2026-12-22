@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "liquid-glass",
+    "slug": "liquid-glass",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.example.liquidglass"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.example.liquidglass"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#E8DECE",
+          "dark": {
+            "backgroundColor": "#1D2322",
+            "image": "./assets/splash-empty.png"
+          },
+          "image": "./assets/splash-empty.png",
+          "imageWidth": 100
+        }
+      ]
+    ]
+  }
+}
