@@ -5,19 +5,32 @@
 
 .lab-intro { font-size: 18px; max-width: 34em; }
 
-.lab-grid {
+.lab-live {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 24px;
-  margin: 32px 0;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 320px));
+  gap: 36px 28px;
+  margin: 32px 0 48px;
   padding: 0;
   list-style: none;
 }
-.lab-grid li { margin: 0; }
-.lab-grid a { display: block; color: inherit; text-decoration: none; }
-.lab-grid img { display: block; width: 100%; border-radius: 16px; }
-.lab-grid strong { display: block; margin-top: 12px; font-size: 18px; }
-.lab-grid span { display: block; color: #666; font-size: 15px; line-height: 1.5; }
+.lab-live li { margin: 0; }
+.lab-live strong { display: block; margin-top: 14px; font-size: 18px; }
+.lab-live span { display: block; color: #666; font-size: 15px; line-height: 1.5; }
+.lab-live a { display: inline-block; margin-top: 6px; font-size: 15px; }
+
+// 좁은 화면에서는 화면 옆에 손가락으로 페이지를 내릴 자리를 남긴다
+.lab-live iframe,
+.lab-demo iframe {
+  display: block;
+  width: 72vw;
+  max-width: 320px;
+  height: auto;
+  aspect-ratio: 320 / 692;
+  border: 0;
+  border-radius: 28px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.18);
+  background: #ddd;
+}
 
 .lab-pair { display: flex; gap: 16px; flex-wrap: wrap; margin: 24px 0; }
 .lab-pair figure { margin: 0; flex: 1 1 200px; max-width: 300px; }
@@ -25,12 +38,4 @@
 .lab-pair figcaption { margin-top: 8px; color: #666; font-size: 14px; }
 
 .lab-demo { margin: 24px 0 32px; }
-.lab-demo iframe {
-  display: block;
-  max-width: 100%;
-  border: 0;
-  border-radius: 28px;
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.18);
-  background: #ddd;
-}
 .lab-demo p { margin: 12px 0 0; color: #666; font-size: 14px; max-width: 34em; }
