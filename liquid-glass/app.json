@@ -21,7 +21,9 @@
       "package": "com.example.liquidglass"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       [
@@ -36,6 +38,9 @@
           "imageWidth": 100
         }
       ]
-    ]
+    ],
+    "experiments": {
+      "baseUrl": "/ui-lab/demo"
+    }
   }
 }

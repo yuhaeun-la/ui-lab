@@ -81,8 +81,8 @@ export const MAX_DROPS = 14;
  * drops 가 있으면 작은 물방울을 함께 계산하고, 가까이 닿으면 큰 유리와 이어 붙인다.
  */
 /** 버튼에 색을 섞는 세기: 가장자리와 가운데. 낮출수록 뒤 그림이 더 비치고 명암 대비는 내려간다 */
-const FILL_RIM = '0.32';
-const FILL_CORE = '0.72';
+export const FILL_RIM = '0.32';
+export const FILL_CORE = '0.72';
 
 const source = (drops: boolean) => `
 uniform shader image;

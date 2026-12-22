@@ -67,24 +67,38 @@ function Gallery({ onPick }: { onPick: (design: Design) => void }) {
 }
 
 /**
- * 실행 인자로 바로 열 화면을 고를 수 있다(iOS). 녹화와 화면 점검에 쓴다.
- *   xcrun simctl launch booted com.example.liquidglass -design pond -open 1
+ * 바로 열 화면을 고를 수 있다. 녹화와 화면 점검, 블로그에 넣는 시연에 쓴다.
+ *   iOS: xcrun simctl launch booted com.example.liquidglass -design pond -open 1
+ *   웹:  주소 뒤에 ?design=pond&open=1
+ * 웹에서 embed=1 을 붙이면 목록 없이 그 화면만 보여 주고, "Get started"를 누르면 닫힌 화면으로 돌아간다.
  */
-const launch = Platform.OS === 'ios' ? { id: Settings.get('design'), open: Settings.get('open') } : null;
+const fromUrl = () => {
+  const search = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  const q = new URLSearchParams(search);
+  return { id: q.get('design'), open: q.get('open'), embed: q.get('embed') === '1' };
+};
+const launch =
+  Platform.OS === 'ios'
+    ? { id: Settings.get('design'), open: Settings.get('open'), embed: false }
+    : Platform.OS === 'web'
+      ? fromUrl()
+      : null;
 const first = DESIGNS.find((d) => d.id === launch?.id) ?? null;
 
 export default function App() {
   const [design, setDesign] = useState<Design | null>(first);
+  // embed 에서 화면을 처음 상태로 되돌릴 때마다 늘린다
+  const [round, setRound] = useState(0);
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         {design ? (
           // "시작하기"를 누르면 목록으로 돌아온다
           <GlassWelcome
-            key={design.id}
+            key={`${design.id}-${round}`}
             design={design}
-            startOpen={design === first && String(launch?.open) === '1'}
-            onStart={() => setDesign(null)}
+            startOpen={design === first && round === 0 && String(launch?.open) === '1'}
+            onStart={() => (launch?.embed ? setRound((r) => r + 1) : setDesign(null))}
           />
         ) : (
           <Gallery onPick={setDesign} />
@@ -96,7 +110,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  list: { paddingHorizontal: 20, gap: 12 },
+  list: { paddingHorizontal: 20, gap: 12, width: '100%', maxWidth: 520, alignSelf: 'center' },
   title: { fontSize: 34, fontWeight: '800' },
   lead: { fontSize: 17, marginBottom: 12 },
   row: {

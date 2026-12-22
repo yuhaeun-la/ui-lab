@@ -1,8 +1,11 @@
 import {
   Canvas,
+  DisplacementMap,
+  Fill,
   Group,
   Paint,
   RuntimeShader,
+  Shader,
   Text as SkiaText,
   useFont,
 } from '@shopify/react-native-skia';
@@ -11,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useState } from 'react';
 import {
   PixelRatio,
+  Platform,
   StyleSheet,
   useColorScheme,
   useWindowDimensions,
@@ -42,6 +46,8 @@ import {
   openY,
 } from './glass';
 import { mix, rest, smooth } from './math';
+import { WEB_RANGE, webGlass } from './glassWeb';
+import { measure } from './measure';
 import type { Design, Motion } from './types';
 
 const SETTLE = { stiffness: 130, damping: 19, mass: 1 } as const;
@@ -52,6 +58,12 @@ const useNoDrops = () => useSharedValue(NO_DROPS);
 const HEADLINE_FACE = require('../../assets/fonts/Fraunces30-Regular.ttf');
 const HEADLINE_SIZE = 30;
 const HEADLINE_LINE = 36;
+
+/** 웹에서 손가락으로 밀 때 브라우저가 페이지를 스크롤하거나 글자를 선택하지 않게 한다 */
+const WEB_TOUCH = Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none' } as object) : null;
+
+/** 웹에서 무대가 커질 수 있는 한도(pt) */
+const STAGE = { w: 430, h: 932 };
 
 const tap = () => {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -67,7 +79,10 @@ interface Props {
 
 /** 모든 디자인이 함께 쓰는 틀: 밀어 올리는 동작, 유리, 문구, 버튼, 접근성. */
 export function GlassWelcome({ design, startOpen = false, onStart }: Props) {
-  const { width: w, height: h } = useWindowDimensions();
+  const win = useWindowDimensions();
+  // 넓은 브라우저 창에서는 전화기 크기의 무대를 가운데에 둔다. 화면 폭에 맞춰 키우면 글자와 유리가 너무 커진다
+  const w = Platform.OS === 'web' ? Math.min(win.width, STAGE.w) : win.width;
+  const h = Platform.OS === 'web' ? Math.min(win.height, STAGE.h) : win.height;
   const palette = design.palettes[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const reduceMotion = useReducedMotion();
   const pd = PixelRatio.get();
@@ -265,10 +280,12 @@ export function GlassWelcome({ design, startOpen = false, onStart }: Props) {
   const veilStyle = useAnimatedStyle(() => ({ opacity: veil.get() }));
 
   const resting = glassAt(isOpen ? 1 : 0, 0, w, h);
+  const web = Platform.OS === 'web' ? webGlass(hasDrops) : null;
 
   return (
+    <View style={[styles.frame, { backgroundColor: palette.ground }]}>
     <GestureDetector gesture={Gesture.Race(pan, touch)}>
-      <View style={[styles.root, { backgroundColor: palette.ground }]}>
+      <View style={[styles.root, WEB_TOUCH, { width: w, height: h, backgroundColor: palette.ground }]}>
         <StatusBar style={palette.night ? 'light' : 'dark'} />
 
         <Canvas style={StyleSheet.absoluteFill} accessible={false}>
@@ -276,17 +293,36 @@ export function GlassWelcome({ design, startOpen = false, onStart }: Props) {
             <Group
               transform={[{ scale: pd }]}
               layer={
-                <Paint>
-                  <RuntimeShader
-                    source={hasDrops ? dropletGlassEffect : glassEffect}
-                    uniforms={glassUniforms}
-                  />
-                </Paint>
+                web ? (
+                  // 웹에는 RuntimeShader 이미지 필터가 없어 displacement map 으로 굴절을 만든다(glassWeb.ts)
+                  <Paint>
+                    <DisplacementMap channelX="r" channelY="g" scale={WEB_RANGE * pd}>
+                      <Shader source={web.field} uniforms={glassUniforms} />
+                    </DisplacementMap>
+                  </Paint>
+                ) : (
+                  <Paint>
+                    <RuntimeShader
+                      source={hasDrops ? dropletGlassEffect : glassEffect}
+                      uniforms={glassUniforms}
+                    />
+                  </Paint>
+                )
               }
             >
               <design.Scene m={m} />
             </Group>
           </Group>
+          {web && (
+            <>
+              <Fill blendMode="multiply">
+                <Shader source={web.tint} uniforms={glassUniforms} />
+              </Fill>
+              <Fill>
+                <Shader source={web.look} uniforms={glassUniforms} />
+              </Fill>
+            </>
+          )}
         </Canvas>
 
         {/* 안내 문구는 큰 구의 꼭대기 바로 위, 큰 글자와 구 사이에 둔다 */}
@@ -321,7 +357,7 @@ export function GlassWelcome({ design, startOpen = false, onStart }: Props) {
           <Canvas style={StyleSheet.absoluteFill} accessible={false}>
             {headlineFont &&
               headlineLines.map((line, i) => {
-                const box = headlineFont.measureText(line);
+                const box = measure(headlineFont, line);
                 return (
                   <SkiaText
                     key={i}
@@ -367,11 +403,13 @@ export function GlassWelcome({ design, startOpen = false, onStart }: Props) {
         />
       </View>
     </GestureDetector>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, overflow: 'hidden' },
+  frame: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  root: { overflow: 'hidden' },
   hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   hintText: { fontSize: 13, fontWeight: '600', letterSpacing: 1.6, textTransform: 'uppercase' },
   headline: { position: 'absolute', left: 24, right: 24 },

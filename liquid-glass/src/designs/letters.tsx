@@ -15,6 +15,7 @@ import { useDerivedValue } from 'react-native-reanimated';
 import { Backdrop } from '../shared/Backdrop';
 import { useBodies, type Bodies, type Slot } from '../shared/bodies';
 import { NOISE, compile } from '../shared/glass';
+import { measure } from '../shared/measure';
 import type { Design, Motion, RGB } from '../shared/types';
 import { FACES } from '../shared/Word';
 
@@ -88,13 +89,13 @@ interface Layout {
 
 /** 글자마다 제자리(열린 화면)를 재서 자리 목록을 만든다. 글자는 자기 그림의 중심을 축으로 돈다. */
 const layoutFor = (typeface: SkTypeface, w: number, h: number): Layout => {
-  const probe = Skia.Font(typeface, 100).measureText(WORD);
+  const probe = measure(Skia.Font(typeface, 100), WORD);
   const size = ((w * SPAN) / probe.width) * 100;
   const font = Skia.Font(typeface, size);
-  const box = font.measureText(WORD);
+  const box = measure(font, WORD);
   const dot = size * 0.1;
-  const cap = -font.measureText('H').y;
-  const xHeight = -font.measureText('x').y;
+  const cap = -measure(font, 'H').y;
+  const xHeight = -measure(font, 'x').y;
   const baseline = h * 0.29 + cap / 2;
   const start = (w - box.width - dot * 2.4) / 2 - box.x;
   const advances = font.getGlyphWidths(font.getGlyphIDs(WORD));
@@ -103,7 +104,7 @@ const layoutFor = (typeface: SkTypeface, w: number, h: number): Layout => {
   const homes: [number, number][] = [];
   let pen = start;
   WORD.split('').forEach((text, i) => {
-    const b = font.measureText(text);
+    const b = measure(font, text);
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
     glyphs.push({ text, cx, cy });

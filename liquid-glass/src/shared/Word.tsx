@@ -4,6 +4,7 @@ import { useDerivedValue } from 'react-native-reanimated';
 
 import { WORD_ABOVE, crestY } from './glass';
 import { mix, smooth } from './math';
+import { measure } from './measure';
 import type { Motion } from './types';
 
 /** 큰 글자에 쓰는 Fraunces 서체의 굵기·기울임별 파일(큰 크기용, opsz 144) */
@@ -33,9 +34,9 @@ export function Word({ m, text, face, span, openY }: Props) {
   const typeface = useTypeface(FACES[face]);
   const word = useMemo(() => {
     if (!typeface) return null;
-    const probe = Skia.Font(typeface, 100).measureText(text);
+    const probe = measure(Skia.Font(typeface, 100), text);
     const font = Skia.Font(typeface, ((w * span) / probe.width) * 100);
-    const box = font.measureText(text);
+    const box = measure(font, text);
     return { font, x: (w - box.width) / 2 - box.x, middle: box.y + box.height / 2, bottom: box.y + box.height };
   }, [typeface, span, text, w]);
   const closed = crestY(w, h) - WORD_ABOVE * unit - (word?.bottom ?? 0);
