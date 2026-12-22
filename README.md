@@ -24,6 +24,7 @@
 
 - `liquid-glass/`: 앱 소스 (Expo, React Native Skia, Reanimated, Gesture Handler)
 - `demo/`: 앱을 브라우저용으로 내보낸 결과 (블로그 글에 끼워 넣는 화면)
+- `_layouts/`, `assets/site.css`: 블로그의 틀과 꾸밈 (서체는 Fraunces와 Pretendard)
 - `_posts/`: 화면마다 하나씩 쓴 글
 - `assets/lab/`: 글에 넣은 캡처와 녹화
 

@@ -1,0 +1,28 @@
+---
+layout: default
+---
+{% assign shelf = site.posts | reverse %}
+{% for p in shelf %}{% if p.url == page.url %}{% assign no = forloop.index %}{% assign prev_i = forloop.index0 | minus: 1 %}{% assign next_i = forloop.index0 | plus: 1 %}{% endif %}{% endfor %}
+<article class="post">
+  <header class="post-head wrap">
+    <p class="eyebrow"><a href="{{ '/' | relative_url }}">Experiment 01</a> · {{ no | prepend: '0' }} / {{ shelf.size | prepend: '0' }}</p>
+    <h1 class="display">{{ page.title }}</h1>
+    <p class="lede">{{ page.summary }}</p>
+  </header>
+  <div class="post-grid wrap">
+    <aside class="stage" aria-label="{{ page.title }} 화면 시연">
+      <div class="phone">
+        <iframe src="{{ '/demo/' | relative_url }}?design={{ page.demo }}&amp;embed=1" title="{{ page.title }} 화면" width="320" height="692"></iframe>
+      </div>
+      <p class="stage-note">유리 구를 위로 끌어 올리거나 눌러 보세요. 열린 뒤 "Get started"를 누르면 처음으로 돌아갑니다.</p>
+      <p class="stage-note"><a href="{{ '/demo/' | relative_url }}?design={{ page.demo }}&amp;embed=1">새 창에서 열기<span aria-hidden="true"> ↗</span></a></p>
+    </aside>
+    <div class="prose">
+{{ content }}
+    </div>
+  </div>
+  <nav class="post-nav wrap" aria-label="다른 화면">
+    {% if prev_i >= 0 %}{% assign p = shelf[prev_i] %}<a class="post-nav-prev" href="{{ p.url | relative_url }}"><span>이전 화면</span><strong>{{ p.title }}</strong></a>{% else %}<span></span>{% endif %}
+    {% if next_i < shelf.size %}{% assign p = shelf[next_i] %}<a class="post-nav-next" href="{{ p.url | relative_url }}"><span>다음 화면</span><strong>{{ p.title }}</strong></a>{% endif %}
+  </nav>
+</article>

@@ -3,9 +3,9 @@ description: 화면 하나를 정해 놓고 여러 방식으로 만들어 보는
 lang: ko
 baseurl: /ui-lab
 url: https://yuhaeun-la.github.io
-theme: minima
+repository_url: https://github.com/yuhaeun-la/ui-lab
 permalink: /:title/
-header_pages: []
+markdown: kramdown
 exclude:
   - liquid-glass
   - README.md
