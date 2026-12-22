@@ -1,0 +1,11 @@
+title: UI 실험실
+description: 화면 하나를 정해 놓고 여러 방식으로 만들어 보는 기록입니다.
+lang: ko
+baseurl: /ui-lab
+url: https://yuhaeun-la.github.io
+theme: minima
+permalink: /:title/
+header_pages: []
+exclude:
+  - liquid-glass
+  - README.md
