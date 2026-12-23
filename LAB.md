@@ -5,7 +5,8 @@
 ## 이 블로그가 무엇인가
 
 - 컨셉: UI 실험을 모아 두는 서랍장. 서랍 하나가 실험 하나다.
-- 다녀간 사람에게 남길 인상: "이 사람 되게 감각적인 디자인을 만들 줄 알고 여러 시도를 많이 하는구나".
+- 다녀간 사람에게 남길 인상(주인의 말): "이 사람 진짜 감각적인 UI/UX에 관심이 많구나". 잘 만든 결과물을 자랑하는 곳이 아니라, 눈에 들어온 상호작용을 직접 만들어 보며 파고드는 사람의 서랍이다. 여러 시도를 꾸준히 한다는 것도 함께 보여야 한다.
+- 그래서 실험마다 세 가지가 보여야 한다: 무엇이 눈에 들어왔는지(`why`), 손에 닿는 느낌을 어떻게 만들었는지(`how`), 아직 마음에 걸리는 것(`fix`).
 - 블로그의 틀은 조용하다(어두운 서랍장). 색과 움직임은 서랍 안의 실험에만 있다.
 - 서랍은 한 번 누르면 끝난다. 열린 그 자리에서 바로 만질 수 있고, 메모도 그 자리에서 읽힌다. 다른 페이지로 보내지 않는다.
 - 주인이 거절한 것: 정돈만 한 템플릿("전혀 디자인틱하지 않다"), 기본 서체를 키우기만 한 것("너무 투박해"), 안내문 말투("너무 설명이 ai 틱함").
@@ -18,6 +19,7 @@
 ```js
 {no:5,key:'zip',title:'Zip to confirm',sub:'Slide to confirm, as a zipper',date:'2026-12-23',bg:'#c8431f',band:120,
  what:'One line. What it is.',
+ why:'One line. What about the interaction caught your eye.',
  how:'Two sentences at most. How it works.',
  fix:'One line. What still bothers you.',
  ref:{title:'원작 제목',by:'만든 사람',url:'원문 주소',via:'https://recent.design/i/<id>-<slug>'}},
@@ -51,7 +53,8 @@
 
 - 화면의 글은 영어다. 한글은 블로그 이름 "UI 실험실"뿐이다.
 - 실험 안에는 조작부가 직접 말하는 글자만 넣는다(예: "Slide to confirm"). 제목, 사용법, 설명문을 넣지 않는다. 글자는 15px 보다 작지 않다.
-- 메모(`what`, `how`, `fix`)는 만든 사람이 적어 둔 작업 메모처럼 짧게 쓴다. 소개하거나 권하는 말투를 쓰지 않는다.
+- `why` 는 쓰는 사람이 느끼는 것을 적는다(예: "The handle tells you what will happen before you read the label."). 꾸미는 말("delightful", "beautiful")을 쓰지 않는다.
+- 메모(`what`, `why`, `how`, `fix`)는 만든 사람이 적어 둔 작업 메모처럼 짧게 쓴다. 소개하거나 권하는 말투를 쓰지 않는다.
   - 좋음: "Soft glass. It keeps wobbling after you let go."
   - 나쁨: "This experiment explores a delightful jelly-like interaction."
 - em dash(—)와 느낌표를 쓰지 않는다.
@@ -70,7 +73,7 @@ python3 tools/recent.py <id>-<slug>     # 설명, 만든 사람, 원문 주소, 
 ```
 
 고르는 기준:
-1. 직접 만질 수 있는 상호작용이다(보기만 하는 영상, 3D 렌더, 앱 화면 모음, 아이콘 묶음은 고르지 않는다).
+1. 보기 좋은 것보다 쓰는 느낌이 좋은 것. 직접 만질 수 있는 상호작용이다(보기만 하는 영상, 3D 렌더, 앱 화면 모음, 아이콘 묶음은 고르지 않는다).
 2. 코드로 그려서 웹에서 60프레임으로 만들 수 있다.
 3. 가로로 긴 띠에서 보기 좋다.
 4. 이미 있는 서랍들과 종류와 재질이 다르다. 비슷한 것을 연달아 넣지 않는다.
