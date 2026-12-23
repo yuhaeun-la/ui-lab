@@ -1,15 +1,27 @@
 # UI 실험실
 
-화면 하나를 정해 놓고 여러 방식으로 만들어 보는 기록입니다. 글은 블로그에 있고, 글마다 브라우저에서 직접 만져 볼 수 있는 화면이 들어 있습니다: <https://yuhaeun-la.github.io/ui-lab/>
+UI를 이것저것 만들어 보고 남기는 블로그입니다. 캡처 대신 실제로 도는 화면을 올립니다: <https://yuhaeun-la.github.io/ui-lab/>
 
-## 첫 주제: 유리 구를 밀어 올리는 웰컴 화면
+## 올라와 있는 실험
 
-아래에 반쯤 보이는 유리 구를 위로 밀면 구가 줄어들어 "Get started" 버튼이 됩니다. 유리는 뒤에 그린 장면의 픽셀을 실제로 옮겨 그립니다. 같은 틀에 소재만 바꿔 다섯 개를 만들었습니다.
+| 번호 | 실험 | 화면 |
+| --- | --- | --- |
+| 01 | [Liquid glass welcome](_experiments/liquid-glass.md): 유리 구를 밀어 올리면 버튼이 되는 웰컴 화면 | [Sand](_posts/2026-12-22-sand.md), [Type](_posts/2026-12-22-type.md), [Koi pond](_posts/2026-12-22-koi.md), [Citrus jelly](_posts/2026-12-22-jelly.md), [Dew](_posts/2026-12-22-dew.md) |
 
 | Sand | Type | Koi pond | Citrus jelly | Dew |
 | --- | --- | --- | --- | --- |
 | ![Sand](assets/lab/sand/swipe.gif) | ![Type](assets/lab/type/swipe.gif) | ![Koi pond](assets/lab/koi/swipe.gif) | ![Citrus jelly](assets/lab/jelly/swipe.gif) | ![Dew](assets/lab/dew/swipe.gif) |
-| [글](_posts/2026-12-22-sand.md) | [글](_posts/2026-12-22-type.md) | [글](_posts/2026-12-22-koi.md) | [글](_posts/2026-12-22-jelly.md) | [글](_posts/2026-12-22-dew.md) |
+
+## 새 실험 올리는 법
+
+실험 하나가 `_experiments` 폴더의 파일 하나입니다. 첫 화면에는 번호가 큰 실험부터 나옵니다.
+
+1. `_experiments/_template.md`를 복사해 이름을 바꾸고(예: `02-card-flip.md`), 머리의 `key`, `number`, `title`, `date`, `summary`를 채웁니다.
+2. 보여 줄 화면을 넣습니다. 둘 중 하나를 고릅니다.
+   - **화면이 한두 개일 때**: 머리의 `demos`에 바로 적습니다. `src`(끼워 넣을 페이지), `video`(영상), `image`(그림) 가운데 하나를 줍니다.
+   - **화면마다 글을 쓸 때**: `_posts`에 글을 만들고 머리에 `experiment: <key>`를 적습니다. 끼워 넣을 페이지는 `demo_src`에 적습니다.
+3. 브라우저에서 도는 화면은 `demos/<이름>/index.html`처럼 이 저장소 안에 두면 됩니다. HTML과 CSS만으로 만든 화면도 그대로 올릴 수 있습니다.
+4. `main`에 올리면 GitHub Pages가 사이트를 다시 만듭니다.
 
 ## 참고한 것
 
@@ -22,10 +34,11 @@
 
 ## 폴더
 
-- `liquid-glass/`: 앱 소스 (Expo, React Native Skia, Reanimated, Gesture Handler)
-- `demo/`: 앱을 브라우저용으로 내보낸 결과 (블로그 글에 끼워 넣는 화면)
+- `liquid-glass/`: 첫 실험의 앱 소스 (Expo, React Native Skia, Reanimated, Gesture Handler)
+- `demo/`: 첫 실험의 앱을 브라우저용으로 내보낸 결과 (글에 끼워 넣는 화면)
 - `_layouts/`, `assets/site.css`: 블로그의 틀과 꾸밈 (서체는 Fraunces와 Pretendard)
-- `_posts/`: 화면마다 하나씩 쓴 글
+- `_experiments/`: 실험마다 하나씩 있는 글 (첫 화면에 나오는 단위)
+- `_posts/`: 실험에 딸린 화면마다 하나씩 쓴 글
 - `assets/lab/`: 글에 넣은 캡처와 녹화
 
 앱을 실행하는 방법은 [liquid-glass/README.md](liquid-glass/README.md)에 있습니다.

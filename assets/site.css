@@ -73,6 +73,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.86em
 
 /* 전시대 */
 .shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 72px 40px; padding-top: 24px; padding-bottom: 72px; align-items: start; }
+.experiment .shelf { padding-top: 8px; }
 .exhibit { display: flex; flex-direction: column; align-items: center; }
 .shelf .exhibit:nth-child(3n + 2) { margin-top: 64px; }
 .phone { width: 100%; max-width: 320px; border-radius: 42px; box-shadow: var(--shadow); background: var(--surface); line-height: 0; }
@@ -83,6 +84,20 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.86em
 .cap p { grid-column: 2; margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: var(--muted); }
 .more { grid-column: 2; margin-top: 12px; font-size: 15px; font-weight: 600; text-decoration: none; justify-self: start; border-bottom: 1.5px solid var(--line); padding-bottom: 2px; transition: border-color 0.2s; }
 .more:hover { border-color: currentColor; }
+
+/* 첫 화면의 실험 글 */
+.entry { padding-top: 56px; padding-bottom: 40px; position: relative; }
+.entry::before { content: ""; position: absolute; left: 28px; right: 28px; top: 0; border-top: 1px solid var(--line); }
+.entry-head { max-width: 46em; }
+.entry-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(40px, 6.4vw, 84px); line-height: 1.02; letter-spacing: -0.03em; }
+.entry-title a { text-decoration: none; }
+.entry-title a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.entry-sum { margin: 20px 0 0; font-size: clamp(17px, 1.8vw, 20px); line-height: 1.65; }
+.entry .shelf { padding-top: 56px; padding-bottom: 40px; }
+.entry-more { margin: 24px 0 0; }
+.phone video, .phone img { display: block; width: 100%; height: auto; border-radius: 42px; }
+.experiment .hint { margin-top: 26px; }
+.experiment-body { margin-top: 24px; }
 
 /* 아래 설명 */
 .band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; padding-top: 64px; padding-bottom: 8px; margin-top: 56px; border-top: 1px solid var(--line); }
@@ -148,7 +163,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.86em
   .phone, .cap { max-width: min(320px, 74vw); }
   .hint { border-radius: 18px; }
   .band { grid-template-columns: 1fr; gap: 24px; }
-  .wrap.band::before, .post-nav::before { left: 22px; right: 22px; }
+  .wrap.band::before, .post-nav::before, .entry::before { left: 22px; right: 22px; }
   .facts > div { grid-template-columns: 1fr; gap: 4px; }
   .ref-list-tight li { grid-template-columns: 1fr auto; }
   .ref-list-tight p { grid-column: 1 / -1; }

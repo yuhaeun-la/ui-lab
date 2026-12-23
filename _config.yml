@@ -1,11 +1,23 @@
 title: UI 실험실
-description: 화면 하나를 정해 놓고 여러 방식으로 만들어 보는 기록입니다.
+description: UI를 이것저것 만들어 보고, 실제로 도는 화면으로 남기는 곳입니다.
 lang: ko
 baseurl: /ui-lab
 url: https://yuhaeun-la.github.io
 repository_url: https://github.com/yuhaeun-la/ui-lab
 permalink: /:title/
 markdown: kramdown
+
+# 실험 하나가 _experiments 의 파일 하나다. 새 실험은 README 의 "새 실험 올리는 법"을 따른다
+collections:
+  experiments:
+    output: true
+    permalink: /experiments/:name/
+defaults:
+  - scope: { path: "", type: experiments }
+    values: { layout: experiment }
+  - scope: { path: "", type: posts }
+    values: { layout: post }
+
 exclude:
   - liquid-glass
   - README.md
