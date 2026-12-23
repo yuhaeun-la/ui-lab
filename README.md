@@ -1,6 +1,6 @@
 # UI 실험실
 
-UI를 이것저것 만들어 보고 남기는 블로그입니다. 캡처 대신 실제로 도는 화면을 올립니다: <https://yuhaeun-la.github.io/ui-lab/>
+UI를 이것저것 만들어 보고 남기는 블로그입니다. 캡처 대신 실제로 도는 화면을 올립니다: <https://yuhaeun-la.github.io/>
 
 ## 올라와 있는 실험
 
