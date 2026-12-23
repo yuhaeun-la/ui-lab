@@ -16,7 +16,6 @@ import {
   PixelRatio,
   Platform,
   StyleSheet,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -48,6 +47,7 @@ import {
 import { mix, rest, smooth } from './math';
 import { WEB_RANGE, webGlass } from './glassWeb';
 import { measure } from './measure';
+import { useScheme } from './scheme';
 import type { Design, Motion } from './types';
 
 const SETTLE = { stiffness: 130, damping: 19, mass: 1 } as const;
@@ -83,7 +83,7 @@ export function GlassWelcome({ design, startOpen = false, onStart }: Props) {
   // 넓은 브라우저 창에서는 전화기 크기의 무대를 가운데에 둔다. 화면 폭에 맞춰 키우면 글자와 유리가 너무 커진다
   const w = Platform.OS === 'web' ? Math.min(win.width, STAGE.w) : win.width;
   const h = Platform.OS === 'web' ? Math.min(win.height, STAGE.h) : win.height;
-  const palette = design.palettes[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const palette = design.palettes[useScheme()];
   const reduceMotion = useReducedMotion();
   const pd = PixelRatio.get();
   const unit = w / 402;

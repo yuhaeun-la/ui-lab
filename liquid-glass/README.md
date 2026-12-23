@@ -24,7 +24,7 @@ npm run export:web
 ```
 
 - `dist` 폴더에 브라우저에서 도는 파일이 만들어집니다. 주소의 기준 경로는 `app.json`의 `experiments.baseUrl`(`/ui-lab/demo`)입니다.
-- 주소 뒤에 `?design=pond&embed=1`을 붙이면 목록 없이 그 화면만 열립니다.
+- 주소 뒤에 `?design=pond&embed=1`을 붙이면 목록 없이 그 화면만 열립니다. `&scheme=dark`나 `&scheme=light`를 더하면 기기 설정과 상관없이 그 밝기로 열립니다.
 - 웹의 Skia(CanvasKit)에는 iOS에서 쓰는 RuntimeShader 이미지 필터가 없습니다. 그래서 웹에서는 displacement map 필터(그림을 다른 그림의 색만큼 밀어 그리는 필터)로 굴절을 만듭니다(`src/shared/glassWeb.ts`). 유리 가장자리의 색 갈라짐이 없고, 유리 안쪽 윤곽이 조금 거칩니다.
 - Chrome(macOS)에서 확인했습니다. Safari, Firefox, 휴대폰 브라우저에서는 확인하지 않았습니다.
 

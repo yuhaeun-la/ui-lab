@@ -8,13 +8,13 @@ import {
   StyleSheet,
   Text,
   View,
-  useColorScheme,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESIGNS } from './src/designs';
 import { GlassWelcome } from './src/shared/GlassWelcome';
+import { useScheme } from './src/shared/scheme';
 import type { Design } from './src/shared/types';
 
 const COLORS = {
@@ -23,7 +23,7 @@ const COLORS = {
 };
 
 function Gallery({ onPick }: { onPick: (design: Design) => void }) {
-  const c = COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const c = COLORS[useScheme()];
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
@@ -69,7 +69,7 @@ function Gallery({ onPick }: { onPick: (design: Design) => void }) {
 /**
  * 바로 열 화면을 고를 수 있다. 녹화와 화면 점검, 블로그에 넣는 시연에 쓴다.
  *   iOS: xcrun simctl launch booted com.example.liquidglass -design pond -open 1
- *   웹:  주소 뒤에 ?design=pond&open=1
+ *   웹:  주소 뒤에 ?design=pond&open=1 (밝기는 &scheme=dark 또는 &scheme=light)
  * 웹에서 embed=1 을 붙이면 목록 없이 그 화면만 보여 주고, "Get started"를 누르면 닫힌 화면으로 돌아간다.
  */
 const fromUrl = () => {
