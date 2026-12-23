@@ -2,622 +2,344 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zip to confirm</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600&family=Mr+Dafoe&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #e04a24; }
-  #stage {
-    position: fixed; inset: 0; overflow: hidden;
-    touch-action: none; cursor: grab;
-    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
-  }
-  #stage.held { cursor: grabbing; }
-  canvas { display: block; width: 100%; height: 100%; }
-  #thumb {
-    position: absolute; left: 0; top: 0; width: 72px; height: 60px;
-    border-radius: 22px; outline: none; touch-action: none;
-  }
-  #thumb:focus-visible {
-    outline: 3px dashed #fff1d8; outline-offset: 5px;
-    box-shadow: 0 0 0 5px rgba(96, 16, 0, .42);
-  }
+html,body{margin:0;height:100%;overflow:hidden;background:#ad4622}
+#stage{position:fixed;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#stage.held{cursor:grabbing}
+canvas{display:block;width:100%;height:100%}
+#thumb{position:absolute;pointer-events:none;border-radius:14px;outline:0}
+#thumb:focus-visible{outline:2px dashed #fff1d8;outline-offset:2px}
+#tune{position:fixed;right:8px;top:8px;width:250px;max-height:calc(100vh - 16px);overflow:auto;background:#111c;color:#eee;font:12px/1.3 -apple-system,system-ui,sans-serif;border-radius:8px;padding:8px 10px;backdrop-filter:blur(8px);z-index:9}
+#tune h4{margin:8px 0 4px;font-size:12px;color:#9ab}
+#tune label{display:grid;grid-template-columns:86px 1fr 38px;gap:6px;align-items:center;margin:2px 0}
+#tune input[type=range]{width:100%}
+#tune output{text-align:right;font-variant-numeric:tabular-nums;color:#bbb}
+#tune button{font:inherit;margin:6px 6px 0 0;padding:4px 8px;border-radius:5px;border:1px solid #666;background:#222;color:#eee;cursor:pointer}
+#tune textarea{width:100%;height:44px;margin-top:6px;background:#000;color:#9f9;border:0;font:11px ui-monospace,monospace;box-sizing:border-box}
+#err{position:fixed;left:0;bottom:0;color:#fff;background:#900;font:12px monospace;white-space:pre-wrap;padding:4px;display:none;z-index:10}
 </style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="c"></canvas>
-  <div id="thumb" role="slider" tabindex="0" aria-label="Slide to confirm"
-       aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Slide to confirm"></div>
-</div>
+<div id="stage"><canvas id="c"></canvas><div id="thumb" role="slider" tabindex="0" aria-label="Slide to confirm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+<pre id="err"></pre>
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+uniform vec2 R;uniform sampler2D uT;
+uniform float uK,uX0,uX1,uXm,uXs,uG,uL1,uL2,uTh,uRev;uniform vec2 uTb;
+uniform float uHue,uSat,uVal,uMottle,uGrain,uGrainSize,uCrease,uRough,uSheen,uPuff,uPucker,uLx,uLy,uLint,uFill,uVig,uExp,uThread,uNoise;
+uniform float uDepth,uMc,uMr,uMb,uText,uLin,uSh,uSoft,uInk;
+out vec4 o;
+const float Y1=-168.,Y2=118.,PITCH=15.,TR=1.9;
+
+float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5453);}
+vec2 h2(vec2 p){p=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)));return fract(sin(p)*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.3;a*=.5;}return s;}
+/* 가죽 잔결: 세포 가장자리까지의 거리. 세포 하나가 오돌토돌한 알 하나다 */
+float vor(vec2 p){vec2 i=floor(p),f=fract(p);float a=8.,b=8.;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);vec2 r=g+h2(i+g)-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}
+ return sqrt(b)-sqrt(a);}
+float pebble(vec2 p){vec2 q=p/uGrainSize;q+=(vec2(vn(q*.31),vn(q*.31+31.7))-.5)*1.5;
+ float big=smoothstep(.03,.46,vor(q));float sm=smoothstep(.0,.5,vor(q*2.6+9.1));
+ return big*(.78+.22*sm);}
+/* 누빔 박음질 한 땀: 비스듬한 캡슐. x = 실 중심선까지 거리, y = 바늘구멍까지 거리 */
+vec3 stitch(vec2 p,float y0){vec2 l=vec2(mod(p.x+PITCH*.5,PITCH)-PITCH*.5,p.y-y0);
+ float c=cos(.14),s=sin(.14);vec2 m=vec2(c*l.x+s*l.y,-s*l.x+c*l.y);
+ float d=length(vec2(max(abs(m.x)-6.2,0.),m.y));
+ float e=length(vec2(abs(l.x)-PITCH*.5,l.y));return vec3(d,e,m.x);}
+vec3 seam(vec2 p){vec3 a=stitch(p,Y1),b=stitch(p,Y2);return a.x<b.x?vec3(a.x,min(a.y,b.y),a.z):vec3(b.x,min(a.y,b.y),b.z);}
+float quilt(vec2 p){float dy=min(abs(p.y-Y1),abs(p.y-Y2));return uPuff*15.*(1.-exp(-dy/24.))-2.6*exp(-dy*dy/26.);}
+/* 지퍼가 벌어진 반폭(px). 지금 블로그 코드의 gap, dgap 과 같은 식 */
+float gapf(float x){float d=x-uXm,e=uX1-2.-x;if(d<=0.||e<=0.)return 0.;return uG*(1.-exp(-d/uL1))*(1.-exp(-e/uL2));}
+float dgapf(float x){float d=x-uXm,e=uX1-2.-x;if(d<=0.||e<=0.)return 0.;float a=exp(-d/uL1),b=exp(-e/uL2);return uG*(a/uL1*(1.-b)-(1.-a)*b/uL2);}
+float rbox(vec2 q,vec2 b,float r){vec2 d=abs(q)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+float bev(float d,float w){float t=clamp(-d/w,0.,1.);return sqrt(1.-(1.-t)*(1.-t));}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+vec2 uvOf(vec2 p){return vec2(.5+p.x*R.y/(460.*R.x),.5-p.y/460.);}
+/* 이빨 하나: 줄(sg=-1 위, +1 아래)에서 가장 가까운 이빨까지의 거리(지퍼 단위) */
+float tooth(vec2 p,float sg,out float lv){float k=uK,off=7.+(sg>0.?8.5:0.);
+ float id=floor(((p.x-uX0)/k-off)/17.+.5);float xc=uX0+(off+id*17.)*k;lv=0.;
+ if(xc<uX0+6.*k||xc>uX1-5.*k)return 1e3;
+ float g0=gapf(xc),s0=dgapf(xc);vec2 a=normalize(vec2(1.,sg*s0));
+ vec2 dl=p-vec2(xc,sg*g0);float lx=dot(dl,a)/k;lv=dot(dl,vec2(-a.y,a.x))*sg/k;
+ return smin(rbox(vec2(lx,lv-5.6),vec2(4.5,3.6),1.4),rbox(vec2(lx,lv+1.4),vec2(3.4,5.6),2.6),1.6);}
+/* 장면 전체의 높이(px). mat: 0 가죽, 1 실, 2 지퍼 테이프, 3 안감, 4 금속. fine=false 는 그림자용 거친 높이 */
+float scene(vec2 p,bool fine,out int mat,out float aux){
+ mat=0;aux=0.;float k=uK;
+ float B=uPuff*15.*(1.-exp(-118./24.));
+ float h=quilt(p);
+ float g=gapf(clamp(p.x,uX0,uX1));
+ float dEnd=max(max(uX0-4.*k-p.x,p.x-(uX1+4.*k)),0.);
+ float dwin=(length(vec2(dEnd,max(abs(p.y)-g,0.)))-18.*k)/k;
+ vec2 piv=vec2(uXs-2.*k,0.);
+ bool zone=dwin<16.||length(p-piv)<56.*k;
+ if(dwin>-3.){
+  h+=.9*k*exp(-max(dwin,0.)/2.8);                              /* 접어 박은 가장자리의 도톰함 */
+  float wd=dwin-7.;h-=1.1*exp(-wd*wd/3.);
+  if(fine){
+   float dy=min(abs(p.y-Y1),abs(p.y-Y2));
+   float wob=vn(vec2(p.x*.045,p.y*.02))*6.283;
+   h+=uPucker*1.5*cos(6.2831*p.x/PITCH+wob)*exp(-dy/11.)*smoothstep(1.,5.,dy);
+   h+=uPucker*.9*(fbm(p*vec2(.012,.03))-.5)*4.;
+   float pb=pebble(p);aux=pb;h+=uGrain*.55*pb+uGrain*.12*(vn(p*2.3)-.5);
+   vec3 s=seam(p);h-=1.9*smoothstep(2.6,.3,s.y);h-=.8*exp(-s.x*s.x/5.);   /* 구멍과, 실이 누른 자국 */
+   if(s.x<TR){float tp=smoothstep(7.6,4.2,abs(s.z));float t=sqrt(TR*TR-s.x*s.x);
+    float th=h+(t*1.15-.35+.14*sin((p.x*1.15+p.y*2.4)*2.2))*tp-(1.-tp)*.6;if(th>h){h=th;mat=1;}}
+   if(dwin<12.){                                               /* 지퍼 둘레 박음질 */
+    float t=dEnd>0.?(p.x<0.?uX0-4.*k:uX1+4.*k)/k+sign(p.x)*25.*atan(dEnd,abs(p.y)):p.x/k;
+    float tm=mod(t,6.6)-3.3;float dd=length(vec2(max(abs(tm)-2.7,0.),wd))*k;float r=.8*k;
+    h-=1.6*smoothstep(r*1.5,.1,length(vec2(abs(tm)-3.3,wd))*k);h-=.6*exp(-dd*dd/(r*r*1.6));
+    if(dd<r){float tp=smoothstep(3.3,1.5,abs(tm));float th=h+(sqrt(r*r-dd*dd)*1.2-.3+.1*sin((p.x+p.y*2.)*2.6))*tp-(1.-tp)*.5;if(th>h){h=th;mat=1;}}}
+   vec3 tx=texture(uT,uvOf(p)).rgb;                             /* "Confirmed" 자수 */
+   float xr=mix(uTb.x-14.,uTb.y+14.,uRev);float cm=tx.g*smoothstep(xr,xr-10.,p.x)*step(.001,uRev);
+   if(cm>.02&&mat==0){h+=cm*(1.+1.6*tx.b)+.16*sin((p.x*.5+p.y*.87)*3.4)*cm;if(cm>.45){mat=1;aux=2.;}}
+  }
+ }
+ if(!zone)return h;
+ float tape=B-3.*k;
+ if(dwin<0.){
+  float v=(abs(p.y)-g)/k;float hi;int mi;float em=0.;
+  if(v>5.||g<.6*k){hi=tape+(fine?.22*k*sin(p.x*3.3/k*1.2):0.)-(v<5.?1.2*k:0.);mi=2;}
+  else{hi=tape-uDepth*8.*k;mi=3;if(fine){vec3 tx=texture(uT,uvOf(p)).rgb;em=tx.r;hi+=uText*(em*(.5+1.5*tx.b)+em*.18*sin((p.x*.94-p.y*.34)*4.4));}}
+  float hr=dwin>-2.6?h-k*(2.6-sqrt(max(6.76-dwin*dwin,0.))):-1e3;  /* 가죽 가장자리의 둥근 단면 */
+  if(hr>hi){h=hr;if(mat!=1)mat=0;}else{h=hi;mat=mi;aux=em;}
+ }
+ float lv,d;
+ d=min(tooth(p,-1.,lv),tooth(p,1.,lv));
+ if(d<0.){float t=tape+(2.5+.9*smoothstep(4.5,1.,lv))*k*bev(d,2.7);if(t>h){h=t;mat=4;aux=0.;}}
+ d=min(rbox(p-vec2(uX0+1.*k,0.),vec2(2.7,10.5)*k,1.5*k),rbox(p-vec2(uX1-1.*k,0.),vec2(2.7,10.5)*k,1.5*k))/k;
+ if(d<0.){float t=tape+4.2*k*bev(d,1.5);if(t>h){h=t;mat=4;aux=0.;}}
+ vec2 q=(p-vec2(uXs,0.))/k;
+ float hh=mix(13.,18.,smoothstep(-22.,18.,q.x));
+ vec2 bd=abs(vec2(q.x+1.5,q.y))-vec2(22.,hh)+5.;
+ float db=length(max(bd,0.))+min(max(bd.x,bd.y),0.)-5.;
+ db=max(db,-(length(q-vec2(23.,0.))-5.));
+ float top=tape+7.2*k;
+ if(db<0.){float t=tape+5.6*k*bev(db,3.2)+1.6*k*bev(db+3.4,2.4)*step(db,-3.4)+.5*k*(1.-q.y*q.y/(hh*hh));if(t>h){h=t;mat=4;aux=1.;}}
+ vec2 r=q-vec2(-2.,0.);float sn=sin(uTh),cs=cos(uTh);float u=dot(r,vec2(sn,cs)),w=dot(r,vec2(cs,-sn));
+ float dt=smin(rbox(vec2(w,u-5.5),vec2(6.2,11.),5.),rbox(vec2(w,u-31.),vec2(9.2,17.5),5.5),3.5);
+ dt=max(dt,-rbox(vec2(w,u-3.5),vec2(2.6,6.2),2.4));dt=max(dt,-rbox(vec2(w,u-35.),vec2(3.6,7.5),3.4));
+ if(dt<0.){float t=mix(top+.4*k,B+1.8*k,smoothstep(8.,30.,u))+1.9*k*bev(dt,1.6)-.5*k*smoothstep(-1.8,-3.2,dt);if(t>h){h=t;mat=4;aux=2.;}}
+ float dbr=rbox(q-vec2(-2.,0.),vec2(9.5,5.2),2.6);
+ if(dbr<0.){float t=top+3.4*k*bev(dbr,2.6);if(t>h){h=t;mat=4;aux=1.;}}
+ return h;}
+float shadow(vec3 P,vec3 L){vec2 d=normalize(L.xy);float sl=L.z/max(length(L.xy),.05),res=1.,t=1.1*(.7+.6*h1(gl_FragCoord.xy+.37));int m;float a;
+ for(int i=0;i<20;i++){float hh=scene(P.xy+d*t,false,m,a);float c=P.z+t*sl-hh;res=min(res,clamp(.5+c/(t*uSoft+.7),0.,1.));t*=1.25;}
+ return res;}
+vec3 hsv(float h,float s,float v){vec3 k=clamp(abs(fract(h+vec3(0.,2./3.,1./3.))*6.-3.)-1.,0.,1.);return v*mix(vec3(1.),k,s);}
+float ggx(float nh,float r){float a=r*r,a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(3.14159*d*d);}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+/* 금속에 비치는 방: 큰 조명판 하나, 반대쪽 띠 조명, 머리 위 판, 아래쪽은 가죽 색 */
+vec3 env(vec3 r,vec3 lc){float up=r.z;vec3 ld=normalize(vec3(uLx,uLy,.75));vec3 c=vec3(.035,.04,.05);
+ c+=vec3(1.,.98,.95)*uLint*.85*smoothstep(.78,.86,dot(r,ld));
+ c+=vec3(.75,.85,1.)*1.5*smoothstep(.11,.03,abs(r.y-.6))*smoothstep(.1,.35,up);
+ c+=vec3(.92)*.42*smoothstep(.45,.98,up)*(.75+.25*dot(normalize(r.xy+1e-4),normalize(vec2(uLx,uLy))));
+ c+=(lc*.16+vec3(.01))*smoothstep(.42,.05,up);
+ return c;}
+
+void main(){
+ vec2 p=(gl_FragCoord.xy-.5*R)/R.y*460.;p.y=-p.y;            /* 무대 높이를 460 으로 본 px, y 아래로 */
+ int m,m2;float ax,a2;
+ float h=scene(p,true,m,ax);
+ float e=.6;float hx=scene(p+vec2(e,0),true,m2,a2),hy=scene(p+vec2(0,e),true,m2,a2);
+ vec3 n=normalize(vec3(-(hx-h)/e,-(hy-h)/e,1.));
+ vec3 P=vec3(p,h);
+ vec3 Lp=vec3(uLx*900.,uLy*900.,620.);vec3 L=normalize(Lp-P);
+ float dist=length(Lp-P);float att=1./(1.+pow(dist/1150.,2.)*1.6);
+ vec3 V=vec3(0,0,1),H=normalize(L+V);
+ float nl=max(dot(n,L),0.),nh=max(dot(n,H),0.);
+ float k=uK;vec2 piv=vec2(uXs-2.*k,0.);
+ float sh=1.;
+ if(abs(p.y)<uG+75.*k||length(p-piv)<110.*k)sh=mix(1.,shadow(P,L),uSh);
+ vec3 lc=pow(hsv(uHue,uSat,uVal),vec3(2.2));
+ vec3 key=vec3(1.,.97,.93)*uLint*att;
+ vec3 fill=vec3(.80,.86,1.)*uFill;
+ vec3 col;
+ if(m==0){
+  float pb=ax;
+  float ts=1.;{float d0=seam(p).x;ts=1.-.34*smoothstep(TR+1.7,TR-.3,d0);vec2 q=p-L.xy/max(L.z,.2)*.8;float d=seam(q).x;ts*=1.-.30*smoothstep(TR+.7,TR-.5,d);
+   vec2 uq=uvOf(p-L.xy/max(L.z,.2)*2.2);float xr=mix(uTb.x-14.,uTb.y+14.,uRev);ts*=1.-.5*texture(uT,uq).b*smoothstep(xr,xr-10.,p.x)*step(.001,uRev);}
+  float dy=min(abs(p.y-Y1),abs(p.y-Y2));
+  float ao=mix(1.-uCrease,1.,smoothstep(0.,.75,pb))*(1.-.32*exp(-dy/4.5));
+  vec3 base=hsv(uHue+uMottle*.012*(fbm(p*.006+3.)-.5),uSat-uMottle*.10*(fbm(p*.009+11.)-.5),uVal*(1.+uMottle*.22*(fbm(p*.0075)-.5)));
+  base=pow(base,vec3(2.2));
+  float rough=clamp(uRough+.16*(vn(p*.9)-.5)-.10*pb+.12*(fbm(p*.02)-.5),.18,.95);
+  float F=.045+.955*pow(1.-max(dot(H,V),0.),5.);
+  vec3 dif=base*(key*nl*sh*ts+fill*(.55-.45*n.y)*ao*(.6+.4*sh))*ao;
+  vec3 spc=key*sh*ts*uSheen*F*ggx(nh,rough)*nl*2.;
+  col=dif+spc;
+ }else if(m==1){
+  vec3 th=pow(ax>1.5?vec3(.95,.78,.60)*uInk:vec3(.90,.66,.46)*uThread,vec3(2.2));
+  float fib=ax>1.5?.82+.18*sin((p.x*.5+p.y*.87)*3.4+1.):.8+.2*sin((p.x*1.15+p.y*2.4)*2.2+1.);
+  col=th*fib*(key*nl*sh+fill*(.55-.45*n.y)*(.6+.4*sh))+key*sh*.05*ggx(nh,.55)*nl;
+ }else if(m==2){
+  vec3 tp=pow(hsv(uHue-.006,min(uSat+.06,1.),uVal*.60),vec3(2.2));
+  float rib=.82+.18*sin(p.x*3.96/k);
+  col=tp*rib*(key*nl*sh+fill*.45);
+ }else if(m==3){
+  float wv=.5+.5*sin((p.x+p.y)*2.3);float th2=.84+.16*sin((p.x-p.y)*7.);
+  vec3 navy=vec3(.035,.055,.17)*uLin*(.62+.76*wv)*th2;
+  float tm=smoothstep(.25,.6,ax);
+  float fb=.74+.26*sin((p.x*.94-p.y*.34)*4.4+.8);                     /* 자수 실의 결 */
+  vec3 ink=pow(vec3(.93,.80,.62)*uInk,vec3(2.2))*fb;
+  float es=1.-.6*uText*texture(uT,uvOf(p-L.xy/max(L.z,.2)*1.8)).b*(1.-tm)*step(abs(p.y),40.);  /* 자수가 안감에 드리운 그림자 */
+  vec3 alb=mix(navy*es,ink,tm*min(uText*1.4,1.));
+  col=alb*(key*(.2+.8*nl)*sh+fill*.30)+key*sh*(.03*wv+.05*tm)*ggx(nh,.55)*nl;
+ }else{
+  vec3 nb=normalize(n+vec3((vn(vec2(p.x*.22,p.y*7.))-.5)*.4,(vn(vec2(p.x*7.,p.y*.22)+5.)-.5)*.1,0.)*uMr*.5);
+  vec3 r=reflect(-V,nb);vec3 ev=pow(env(r,lc),vec3(uMc));
+  vec3 tint=(ax>1.5?vec3(.86,.85,.83):ax>.5?vec3(.84,.83,.81):vec3(.80,.79,.77))*uMb;
+  float scr=.9+.1*vn(vec2(p.x*.6,p.y*26.));
+  col=ev*tint*scr*(.30+.70*sh)+key*sh*ggx(nh,.22+uMr*.25)*nl*.10;
+ }
+ float vg=1.-uVig*smoothstep(.35,1.25,length(p/vec2(R.x/R.y*230.,230.)*vec2(.9,1.)));
+ col*=vg*uExp;
+ col=aces(col);col=pow(col,vec3(1./2.2));
+ col+=(h1(gl_FragCoord.xy)-.5)*uNoise;
+ o=vec4(col,1.);
+}
+</script>
 <script>
-(() => {
-  const stage = document.getElementById('stage');
-  const cv = document.getElementById('c');
-  const thumb = document.getElementById('thumb');
-  const ctx = cv.getContext('2d');
-  const RM = matchMedia('(prefers-reduced-motion: reduce)');
-  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-  const TAU = Math.PI * 2;
+/* 값 하나 = 셰이더 uniform 하나. ?tune 이 있으면 슬라이더로 움직인다 */
+const PR=[
+ ['가죽',null],
+ ['uHue','색조',0,.09,0.04,.001],['uSat','채도',.3,1,0.69,.01],['uVal','밝기',.3,1,0.74,.01],['uMottle','색 얼룩',0,2,1.1,.05],
+ ['uGrain','잔결 세기',0,2.5,0.75,.05],['uGrainSize','잔결 크기',1.5,9,3.8,.1],['uCrease','잔결 골 어둡기',0,.6,0.14,.01],
+ ['uRough','거칠기',.2,.9,0.34,.01],['uSheen','광택',0,3,0.5,.05],['uPuff','누빔 볼록함',0,2,0.8,.05],['uPucker','박음질 주름',0,2.5,1,.05],
+ ['지퍼',null],
+ ['uZm','지퍼 크기',.7,1.7,1.2,.01],['uDepth','틈 깊이',.3,2.5,1,.05],['uMc','금속 반사 대비',.6,2.4,1.25,.01],['uMr','금속 결',0,1.5,.5,.01],['uMb','금속 밝기',.5,1.5,1,.01],
+ ['uText','글자 도드라짐',0,1,.8,.01],['uInk','글자 실 밝기',.4,1.2,.9,.01],['uLin','안감 밝기',.4,3,1,.05],
+ ['빛',null],
+ ['uLx','빛 좌우',-1.2,1.2,-0.72,.01],['uLy','빛 위아래',-1.2,1.2,-0.69,.01],['uLint','빛 세기',.5,6,3.1,.05],['uFill','둘레 빛',0,1,0.53,.01],
+ ['uSh','그림자 세기',0,1,.85,.01],['uSoft','그림자 번짐',.05,1.2,.35,.01],['uVig','가장자리 어둡게',0,1,0.43,.01],['uExp','노출',.4,2,0.86,.01],
+ ['그 밖',null],
+ ['uThread','실 밝기',.4,1.2,0.67,.01],['uNoise','입자',0,.06,0.014,.002]];
+const V={};PR.forEach(r=>{if(r[1]!==null)V[r[0]]=r[4]});
+const Q=new URLSearchParams(location.search),tune=Q.has('tune'),perf=Q.has('perf');
+(Q.get('tune')||'').split(';').forEach(s=>{const[k,v]=s.split('=');if(k in V&&isFinite(+v))V[k]=+v});
 
-  // ---------- layout ----------
-  let W = 0, H = 0, dpr = 1, s = 1, k = 1.5, cy = 0;
-  let x0, x1, xe, xsMin, xsMax;
-  let P, TW, TL, OV, BQ, G, L1, L2, TAPE, EYE, FOLD, STITCH, LP;
-  let topX = [], botX = [];
-  let fabric, sprTop, sprBot, sprBody, sprBridge, emb, twill;
-  let fsLine = 26, lineW = 200, lineX = 0;
+const stage=document.getElementById('stage'),c=document.getElementById('c'),thumb=document.getElementById('thumb'),err=document.getElementById('err');
+const gl=c.getContext('webgl2',{antialias:false}),fail=m=>{err.style.display='block';err.textContent=m};
+const RM=matchMedia('(prefers-reduced-motion: reduce)'),clamp=(v,a,b)=>v<a?a:v>b?b:v;
+let prog,loc={},tex,tc=document.createElement('canvas');
+const UN=['R','uT','uK','uX0','uX1','uXm','uXs','uG','uL1','uL2','uTh','uRev','uTb'];
+if(!gl)fail('WebGL2 unavailable');else{
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))fail(gl.getShaderInfoLog(o));return o};
+ prog=gl.createProgram();
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,'#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0,1);}'));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent));
+ gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))fail(gl.getProgramInfoLog(prog)||'link failed');
+ gl.useProgram(prog);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ UN.concat(Object.keys(V)).forEach(k=>loc[k]=gl.getUniformLocation(prog,k));
+ tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+}
 
-  function mk(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
-  function rr(g, x, y, w, h, r) {
-    if (typeof r === 'number') r = [r, r, r, r];
-    const [a, b, c, d] = r;
-    g.moveTo(x + a, y); g.lineTo(x + w - b, y); g.quadraticCurveTo(x + w, y, x + w, y + b);
-    g.lineTo(x + w, y + h - c); g.quadraticCurveTo(x + w, y + h, x + w - c, y + h);
-    g.lineTo(x + d, y + h); g.quadraticCurveTo(x, y + h, x, y + h - d);
-    g.lineTo(x, y + a); g.quadraticCurveTo(x, y, x + a, y); g.closePath();
-  }
-  // deterministic random so the cloth looks the same on every load
-  let seed = 7;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const rr2 = (a, b) => a + (b - a) * rnd();
+/* ---------- 배치: 지금 블로그 코드와 같은 값 ---------- */
+let W=0,H=0,dpr=1,s=1,k=1.5,cy=0,x0,x1,xe,xsMin,xsMax,G,L1,L2,LP,fsc=1,tb=[0,0];
+const U=x=>(x-W/2)*fsc;
+function layout(){W=stage.clientWidth||innerWidth;H=stage.clientHeight||innerHeight;dpr=Math.min(2,devicePixelRatio||1);
+ c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);fsc=460/H;
+ s=clamp(W/1180,.66,1);k=1.75*s*V.uZm;cy=H/2;const pad=Math.max(42,W*.05);x0=pad;x1=W-pad;xe=x1-2;const small=W<700;
+ G=(small?34:38*s)*V.uZm;L1=small?52:112*s;L2=small?34:66*s;LP=50*k;xsMin=x0+31*k;xsMax=x1-25*k;
+ thumb.style.width=72*k+'px';thumb.style.height=60*k+'px';buildText();dirty=true}
+/* 글자는 2D canvas 에 그려 텍스처로 넘긴다. R = Slide to confirm, G = Confirmed, B = Confirmed 을 흐린 것(자수의 도톰함) */
+function buildText(){if(!gl)return;const t=tc.getContext('2d');tc.width=c.width;tc.height=c.height;
+ t.globalCompositeOperation='source-over';t.filter='none';t.fillStyle='#000';t.fillRect(0,0,tc.width,tc.height);
+ t.globalCompositeOperation='lighter';t.textAlign='center';t.textBaseline='middle';
+ const small=W<700,fs=Math.max(16,Math.round(30*s*Math.min(V.uZm,1.3)))*dpr;
+ const sx=(x0+(x1-x0)*(small?.585:.57))*dpr,sy=cy*dpr+fs*.05;t.font=`600 semi-expanded ${fs}px Archivo, sans-serif`;t.fillStyle='#f00';t.fillText('Slide to confirm',sx,sy);
+ try{t.filter=`blur(${1.5*dpr}px)`}catch(_){}
+ t.fillStyle='#00f';t.fillText('Slide to confirm',sx,sy);t.filter='none';
+ const cf=74*s*dpr,cx=W/2*dpr,yy=(cy-100/fsc)*dpr;t.font=`${cf}px "Mr Dafoe", cursive`;const w=t.measureText('Confirmed').width;
+ t.fillStyle='#0f0';t.fillText('Confirmed',cx,yy);
+ try{t.filter=`blur(${2.4*dpr}px)`}catch(_){}
+ t.fillStyle='#00f';t.fillText('Confirmed',cx,yy);t.filter='none';
+ tb=[U((cx-w/2)/dpr),U((cx+w/2)/dpr)];
+ gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tc)}
 
-  function layout() {
-    W = stage.clientWidth || innerWidth; H = stage.clientHeight || innerHeight;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    s = clamp(W / 1180, 0.66, 1); k = 1.75 * s;     // s: stage scale, k: hardware scale
-    cy = Math.round(H / 2);
-    const pad = Math.max(42, W * 0.05);
-    x0 = pad; x1 = W - pad; xe = x1 - 2;
-    P = 17 * k; TW = 7.7 * k; TL = 16 * k; OV = 7 * k; BQ = TL - OV;
-    const small = W < 700;
-    G = small ? 34 : 38 * s; L1 = small ? 52 : 112 * s; L2 = small ? 34 : 66 * s; TAPE = 9 * k;
-    EYE = BQ - 1.5 * k; FOLD = BQ + TAPE; STITCH = FOLD + 7 * k; LP = 50 * k;
-    xsMin = x0 + 31 * k; xsMax = x1 - 25 * k;
-    topX = []; botX = [];
-    for (let x = x0 + 7 * k; x <= x1 - 5 * k; x += P) topX.push(x);
-    for (let x = x0 + 7 * k + P / 2; x <= x1 - 5 * k; x += P) botX.push(x);
-    fsLine = Math.max(16, Math.round(30 * s));
-    lineX = x0 + (x1 - x0) * (small ? 0.585 : 0.57);
-    thumb.style.width = 72 * k + 'px'; thumb.style.height = 60 * k + 'px';
-    seed = 7;
-    buildFabric(); buildTeeth(); buildSlider(); buildTwill(); buildEmb();
-    dirty = true;
-  }
+/* ---------- 상태와 물리: 지금 블로그 코드 그대로 ---------- */
+let p=0,v=0,target=0,mode='demo',locked=false,drag=null,keyW=16,lastInput=-1e9,demoT=.25,th=0,om=0,reveal=0,dirty=true,paused=false,raf=0,last=0,lastNow=-1;
+const KEYS=[[0,0],[.55,0],[1.45,.34],[1.7,.34],[2.6,.69],[2.85,.69],[3.75,1],[5.6,1],[7.5,0],[8.4,0]];
+function demoTarget(t){t%=KEYS[KEYS.length-1][0];for(let i=1;i<KEYS.length;i++)if(t<=KEYS[i][0]){const[ta,pa]=KEYS[i-1],[tb2,pb]=KEYS[i],u=(t-ta)/(tb2-ta||1),e=u*u*u*(u*(u*6-15)+10);return pa+(pb-pa)*e}return 0}
+function startDemo(){mode='demo';demoT=p>.5?3.75:0;v*=.5}
+function step(dt){const now=performance.now();
+ if(mode!=='demo'&&mode!=='hold'&&!drag&&now-lastInput>2500&&!RM.matches)startDemo();
+ if(mode==='demo'){demoT+=dt;target=demoTarget(demoT)}
+ let w,z,rest=0;
+ if(mode==='drag'){w=42;z=1}else if(mode==='key'||mode==='hold'){w=keyW;z=1}
+ else if(mode==='free'){if(target>.5){w=22;z=.75;rest=.25}else{w=10.5;z=.45;rest=.34}}else{w=16;z=1}
+ const range=xsMax-xsMin,n=Math.max(1,Math.ceil(dt/(1/240))),h=dt/n;
+ for(let i=0;i<n&&h>0;i++){const v0=v;v+=(w*w*(target-p)-2*z*w*v)*h;v=clamp(v,-3.6,3.6);p+=v*h;
+  if(p<0){p=0;v=-v*rest}else if(p>1){p=1;v=-v*rest}
+  const ax=clamp((v-v0)*range/h,-32000*s,32000*s),vx=v*range,cs=Math.cos(th);
+  om+=(-135*Math.sin(th)-ax/LP*cs-.05/s*vx*cs-3.1*om)*h;th+=om*h;
+  if(th>1.72){th=1.72;om=-om*.3}else if(th<-1.72){th=-1.72;om=-om*.3}}
+ if(Math.abs(v)<1e-3&&Math.abs(target-p)<2e-4){p=target;v=0}
+ if(Math.abs(om)<2e-3&&Math.abs(th)<2e-3&&v===0){th=0;om=0}
+ if(!locked&&p>=.985){locked=true;sync()}else if(locked&&p<.94){locked=false;sync()}
+ if(locked&&reveal<1)reveal=Math.min(1,reveal+dt/.6);
+ if(!locked&&reveal>0)reveal=Math.max(0,reveal-dt/.24)}
+function sync(){thumb.setAttribute('aria-valuetext',locked?'Confirmed':'Slide to confirm');thumb.setAttribute('aria-valuenow',String(Math.round(p*100)))}
 
-  // ---------- static cloth ----------
-  function buildFabric() {
-    fabric = mk(cv.width, cv.height);
-    const g = fabric.getContext('2d'); g.scale(dpr, dpr);
-    let lg = g.createLinearGradient(0, 0, W * 0.25, H);
-    lg.addColorStop(0, '#ec5c30'); lg.addColorStop(0.5, '#e04a24'); lg.addColorStop(1, '#d03d1b');
-    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+let ms=[];
+function draw(){if(!prog)return;const xs=xsMin+p*(xsMax-xsMin),t0=performance.now();
+ thumb.style.left=xs-36*k+'px';thumb.style.top=cy-30*k+'px';
+ gl.viewport(0,0,c.width,c.height);gl.uniform2f(loc.R,c.width,c.height);gl.uniform1i(loc.uT,0);
+ gl.uniform1f(loc.uK,k*fsc);gl.uniform1f(loc.uX0,U(x0));gl.uniform1f(loc.uX1,U(x1));gl.uniform1f(loc.uXs,U(xs));gl.uniform1f(loc.uXm,U(xs+6*k));
+ gl.uniform1f(loc.uG,G*fsc);gl.uniform1f(loc.uL1,L1*fsc);gl.uniform1f(loc.uL2,L2*fsc);gl.uniform1f(loc.uTh,th);
+ const r=reveal;gl.uniform1f(loc.uRev,r*r*(3-2*r));gl.uniform2f(loc.uTb,tb[0],tb[1]);
+ for(const key in V)if(loc[key])gl.uniform1f(loc[key],V[key]);
+ gl.drawArrays(gl.TRIANGLES,0,3);
+ if(perf){gl.finish();ms.push(performance.now()-t0);if(ms.length>240)ms.shift();window.__ms=ms}}
+function frame(t){raf=requestAnimationFrame(frame);const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;step(dt);
+ const moving=v!==0||p!==target||th!==0||om!==0||(reveal>0&&reveal<1);
+ if(moving||dirty){draw();dirty=false}
+ const pv=Math.round(p*100);if(pv!==lastNow){lastNow=pv;sync()}}
+function play(){if(paused||raf)return;last=performance.now();raf=requestAnimationFrame(frame)}
+function stop(){cancelAnimationFrame(raf);raf=0}
 
-    // uneven loft: big soft blobs
-    for (let i = 0; i < 22; i++) {
-      const bx = rr2(0, W), by = rr2(0, H), br = rr2(120, 380) * (0.6 + 0.4 * s), light = rnd() > 0.5;
-      const rg = g.createRadialGradient(bx, by, 0, bx, by, br);
-      rg.addColorStop(0, light ? 'rgba(255,170,120,.075)' : 'rgba(110,10,0,.075)');
-      rg.addColorStop(1, light ? 'rgba(255,170,120,0)' : 'rgba(110,10,0,0)');
-      g.fillStyle = rg; g.fillRect(bx - br, by - br, br * 2, br * 2);
-    }
+/* ---------- 입력: 지금 블로그 코드 그대로 ---------- */
+const touched=()=>{lastInput=performance.now()},localX=e=>e.clientX-stage.getBoundingClientRect().left,toP=x=>clamp((x-xsMin)/(xsMax-xsMin),0,1);
+stage.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const x=localX(e),xs=xsMin+p*(xsMax-xsMin);
+ drag={id:e.pointerId,off:Math.abs(x-xs)<40*k+12?x-xs:0};try{stage.setPointerCapture(e.pointerId)}catch(_){}
+ mode='drag';target=toP(x-drag.off);stage.classList.add('held');touched();e.preventDefault()});
+stage.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;target=toP(localX(e)-drag.off);touched()});
+const release=e=>{if(!drag||e.pointerId!==drag.id)return;drag=null;stage.classList.remove('held');mode='free';target=p>=.92?1:0;touched()};
+stage.addEventListener('pointerup',release);stage.addEventListener('pointercancel',release);stage.addEventListener('lostpointercapture',release);
+document.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||drag||e.target.tagName==='INPUT')return;const base=mode==='key'?target:p;let t=null,w=16;
+ switch(e.key){case'ArrowRight':case'ArrowUp':t=base+.1;break;case'ArrowLeft':case'ArrowDown':t=base-.1;break;case'Home':t=0;w=8;break;case'End':t=1;w=8;break;
+  case'Enter':case' ':case'Spacebar':t=(locked||base>=.985)?0:1;w=7;break;default:return}
+ e.preventDefault();if(e.repeat&&w<16)return;mode='key';keyW=w;target=clamp(t,0,1);touched()});
+addEventListener('message',e=>{if(e.data==='lab:pause'){paused=true;stop()}else if(e.data==='lab:play'){paused=false;play()}});
+let rz=0;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(layout)});
+RM.addEventListener&&RM.addEventListener('change',()=>{if(RM.matches&&mode==='demo'){mode='free';target=p>=.92?1:0}dirty=true});
+layout();if(RM.matches){mode='free';target=0}
+if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load('64px "Mr Dafoe"'),document.fonts.load('600 semi-expanded 26px Archivo')]).then(()=>{buildText();dirty=true}).catch(()=>{});
+play();
 
-    // quilting seams
-    const seams = [];
-    for (let j = 0; ; j++) { const d = 160 + j * 118; if (cy - d < -70) break; seams.push(cy - d, cy + d); }
-    seams.sort((a, b) => a - b);
-    const bounds = [seams[0] - 118, ...seams, seams[seams.length - 1] + 118];
-    for (let i = 0; i < bounds.length - 1; i++) {
-      const ya = bounds[i], yb = bounds[i + 1], h = yb - ya;
-      const pg = g.createLinearGradient(0, ya, 0, yb);
-      pg.addColorStop(0, 'rgba(92,10,0,.62)');
-      pg.addColorStop(Math.min(0.2, 10 / h), 'rgba(255,190,140,.22)');
-      pg.addColorStop(Math.min(0.45, 78 / h), 'rgba(255,190,140,0)');
-      pg.addColorStop(Math.max(0.55, 1 - 92 / h), 'rgba(92,10,0,0)');
-      pg.addColorStop(Math.max(0.8, 1 - 8 / h), 'rgba(92,10,0,.34)');
-      pg.addColorStop(1, 'rgba(92,10,0,.66)');
-      g.fillStyle = pg; g.fillRect(0, ya, W, h);
-    }
-    // each seam pinches the cloth: short soft gathers, drawn at half size so they stay soft
-    const q = 2, lo = mk(W / q + 2, H / q + 2), lg2 = lo.getContext('2d');
-    lg2.scale(1 / q, 1 / q); lg2.lineCap = 'round';
-    for (const y of seams) {
-      for (let x = -12; x < W + 12; x += rr2(11, 27)) {
-        for (const dir of [-1, 1]) {
-          if (rnd() < 0.15) continue;
-          const len = rr2(9, 30) * (dir < 0 ? 0.75 : 1), sl = rr2(-0.16, 0.16), a = rr2(0.07, 0.17), lw = rr2(3.5, 7);
-          const ex = x + sl * len, ey = y + dir * len;
-          let sg = lg2.createLinearGradient(x, y, ex, ey);
-          sg.addColorStop(0, `rgba(96,12,0,${a})`); sg.addColorStop(1, 'rgba(96,12,0,0)');
-          lg2.strokeStyle = sg; lg2.lineWidth = lw; lg2.beginPath(); lg2.moveTo(x, y); lg2.lineTo(ex, ey); lg2.stroke();
-          sg = lg2.createLinearGradient(x + lw, y, ex + lw, ey);
-          sg.addColorStop(0, `rgba(255,204,164,${a * 0.8})`); sg.addColorStop(1, 'rgba(255,204,164,0)');
-          lg2.strokeStyle = sg; lg2.lineWidth = lw * 0.9; lg2.beginPath(); lg2.moveTo(x + lw, y + dir * 2); lg2.lineTo(ex + lw, ey); lg2.stroke();
-        }
-      }
-    }
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(lo, 0, 0, lo.width * q, lo.height * q);
-    // satin sheen on the crown of each baffle
-    for (let i = 0; i < bounds.length - 1; i++) {
-      const ya = bounds[i], h = bounds[i + 1] - ya, yc = ya + Math.min(30, h * 0.2);
-      const sh = g.createLinearGradient(0, yc - 16, 0, yc + 22);
-      sh.addColorStop(0, 'rgba(255,214,176,0)'); sh.addColorStop(0.4, 'rgba(255,214,176,.15)'); sh.addColorStop(1, 'rgba(255,214,176,0)');
-      g.fillStyle = sh; g.fillRect(0, yc - 16, W, 38);
-    }
-    for (const y of seams) {
-      g.setLineDash([7.5 * s, 4.6 * s]); g.lineCap = 'round';
-      g.strokeStyle = 'rgba(96,14,0,.6)'; g.lineWidth = 2.6 * s; g.beginPath(); g.moveTo(-4, y + 1.3); g.lineTo(W + 4, y + 1.3); g.stroke();
-      g.strokeStyle = '#f7a273'; g.lineWidth = 1.8 * s; g.beginPath(); g.moveTo(-4, y); g.lineTo(W + 4, y); g.stroke();
-      g.setLineDash([]);
-    }
-
-    // ripstop grid + grain, drawn in device pixels so it stays crisp
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    const cell = Math.round(7 * dpr), rip = mk(cell, cell), rg2 = rip.getContext('2d');
-    rg2.fillStyle = 'rgba(255,214,180,.085)'; rg2.fillRect(0, 0, cell, 1); rg2.fillRect(0, 0, 1, cell);
-    rg2.fillStyle = 'rgba(90,10,0,.07)'; rg2.fillRect(0, 1, cell, 1); rg2.fillRect(1, 0, 1, cell);
-    g.fillStyle = g.createPattern(rip, 'repeat'); g.fillRect(0, 0, fabric.width, fabric.height);
-    const nz = mk(160, 160), ng = nz.getContext('2d'), id = ng.createImageData(160, 160);
-    for (let i = 0; i < id.data.length; i += 4) {
-      const v = rnd(); const w = v > 0.5 ? 255 : 40;
-      id.data[i] = w; id.data[i + 1] = w * 0.8; id.data[i + 2] = w * 0.6; id.data[i + 3] = Math.abs(v - 0.5) * 34;
-    }
-    ng.putImageData(id, 0, 0);
-    g.fillStyle = g.createPattern(nz, 'repeat'); g.fillRect(0, 0, fabric.width, fabric.height);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.56);
-    vg.addColorStop(0, 'rgba(70,0,0,0)'); vg.addColorStop(1, 'rgba(70,0,0,.26)');
-    g.fillStyle = vg; g.fillRect(0, 0, W, H);
-  }
-
-  function buildTwill() {
-    const n = Math.round(5 * dpr); twill = mk(n, n);
-    const g = twill.getContext('2d');
-    g.strokeStyle = 'rgba(160,180,255,.085)'; g.lineWidth = Math.max(1, dpr * 0.8);
-    g.beginPath(); g.moveTo(-1, n + 1); g.lineTo(n + 1, -1); g.moveTo(-1, 1); g.lineTo(1, -1); g.moveTo(n - 1, n + 1); g.lineTo(n + 1, n - 1); g.stroke();
-  }
-
-  // ---------- metal ----------
-  function buildTeeth() {
-    const pad = 5 * k, w = TW + pad * 2, h = TL + pad * 2;
-    const make = dir => {
-      const c = mk(w * dpr, h * dpr), g = c.getContext('2d');
-      g.scale(dpr, dpr); g.translate(w / 2, dir > 0 ? pad : h - pad);
-      const hw = TW / 2, Y = (a, b) => [Math.min(dir * a * TL, dir * b * TL), Math.abs(b - a) * TL];
-      const top = dir > 0 ? 0 : -TL;
-      const shape = () => {
-        g.beginPath();
-        let [y, hh] = Y(0, 0.4); rr(g, -hw, y, TW, hh, 1.3 * k);
-        [y, hh] = Y(0.3, 0.62); g.rect(-hw * 0.66, y, TW * 0.66, hh);
-        [y, hh] = Y(0.5, 1);
-        rr(g, -hw, y, TW, hh, dir > 0 ? [1.6 * k, 1.6 * k, hw * 0.95, hw * 0.95] : [hw * 0.95, hw * 0.95, 1.6 * k, 1.6 * k]);
-      };
-      const mg = g.createLinearGradient(0, top, 0, top + TL);
-      mg.addColorStop(0, '#fffdf7'); mg.addColorStop(0.22, '#e2ddd4'); mg.addColorStop(0.58, '#a39e97'); mg.addColorStop(0.9, '#6d6863'); mg.addColorStop(1, '#8a6f62');
-      g.shadowColor = 'rgba(3,4,22,.6)'; g.shadowBlur = 2.6 * dpr * k; g.shadowOffsetY = 2.2 * dpr * k;
-      g.fillStyle = mg; shape(); g.fill();
-      g.shadowColor = 'transparent';
-      g.strokeStyle = 'rgba(48,36,30,.55)'; g.lineWidth = 0.7; shape(); g.stroke();
-      // left bevel + head glint
-      g.fillStyle = 'rgba(255,255,255,.55)';
-      g.fillRect(-hw + 0.7, top + TL * 0.06, 1.1 * k, TL * 0.3);
-      const [hy, hh] = Y(0.5, 1);
-      g.beginPath(); g.ellipse(-hw * 0.3, hy + hh * 0.36, hw * 0.34, hh * 0.2, 0, 0, TAU);
-      g.fillStyle = 'rgba(255,255,255,.7)'; g.fill();
-      const [ny, nh] = Y(0.4, 0.5);
-      g.fillStyle = 'rgba(30,22,20,.3)'; g.fillRect(-hw, ny, TW, nh);
-      c._w = w; c._h = h; c._ox = w / 2; c._oy = dir > 0 ? pad : h - pad;
-      return c;
-    };
-    sprTop = make(1); sprBot = make(-1);
-  }
-
-  function bodyPath(g) {
-    g.beginPath();
-    g.moveTo(-28, -9); g.quadraticCurveTo(-28, -15.5, -21.5, -15.5); g.lineTo(-8, -16.5);
-    g.bezierCurveTo(4, -17.5, 10, -23.5, 20, -23.5); g.quadraticCurveTo(27, -23.5, 27, -17);
-    g.lineTo(27, -7); g.lineTo(22, 0); g.lineTo(27, 7);
-    g.lineTo(27, 17); g.quadraticCurveTo(27, 23.5, 20, 23.5);
-    g.bezierCurveTo(10, 23.5, 4, 17.5, -8, 16.5); g.lineTo(-21.5, 15.5); g.quadraticCurveTo(-28, 15.5, -28, 9);
-    g.closePath();
-  }
-  function buildSlider() {
-    const S = 92 * k;
-    sprBody = mk(S * dpr, S * dpr);
-    let g = sprBody.getContext('2d'); g.scale(dpr, dpr); g.translate(S / 2, S / 2); g.scale(k, k);
-    let mg = g.createLinearGradient(0, -24, 0, 24);
-    mg.addColorStop(0, '#fffdf8'); mg.addColorStop(0.14, '#e6e1d9'); mg.addColorStop(0.5, '#a8a39c'); mg.addColorStop(0.84, '#726d68'); mg.addColorStop(1, '#a37e6b');
-    g.shadowColor = 'rgba(70,6,0,.5)'; g.shadowBlur = 9 * dpr * k; g.shadowOffsetY = 5 * dpr * k; g.shadowOffsetX = 2 * dpr * k;
-    g.fillStyle = mg; bodyPath(g); g.fill();
-    g.shadowColor = 'transparent';
-    g.strokeStyle = 'rgba(46,34,28,.6)'; g.lineWidth = 1; bodyPath(g); g.stroke();
-    // raised top face
-    g.save(); g.scale(0.84, 0.8);
-    mg = g.createLinearGradient(0, -24, 0, 24);
-    mg.addColorStop(0, '#d9d4cc'); mg.addColorStop(0.2, '#f8f5ef'); mg.addColorStop(0.6, '#bcb7b0'); mg.addColorStop(1, '#8c8781');
-    g.fillStyle = mg; bodyPath(g); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1; bodyPath(g); g.stroke();
-    g.restore();
-    sprBody._s = S;
-
-    const BW = 60 * k, BH = 40 * k;
-    sprBridge = mk(BW * dpr, BH * dpr);
-    g = sprBridge.getContext('2d'); g.scale(dpr, dpr); g.translate(BW / 2, BH / 2); g.scale(k, k);
-    mg = g.createLinearGradient(0, -7, 0, 7);
-    mg.addColorStop(0, '#ffffff'); mg.addColorStop(0.3, '#dcd7cf'); mg.addColorStop(0.7, '#8e8983'); mg.addColorStop(1, '#b9998a');
-    g.shadowColor = 'rgba(30,10,5,.55)'; g.shadowBlur = 4 * dpr * k; g.shadowOffsetY = 2.4 * dpr * k;
-    g.fillStyle = mg; g.beginPath(); rr(g, -19, -6.6, 34, 13.2, 6.6); g.fill();
-    g.shadowColor = 'transparent';
-    g.strokeStyle = 'rgba(46,34,28,.55)'; g.lineWidth = 0.9; g.beginPath(); rr(g, -19, -6.6, 34, 13.2, 6.6); g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(-13, -3.6); g.lineTo(9, -3.6); g.stroke();
-    sprBridge._w = BW; sprBridge._h = BH;
-  }
-
-  // ---------- chain-stitched word ----------
-  function buildEmb() {
-    const fs = Math.round(74 * s), pad = Math.round(fs * 0.4);
-    const font = `${fs}px "Mr Dafoe", "Snell Roundhand", "Brush Script MT", cursive`;
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.font = font;
-    const tw = ctx.measureText('Confirmed').width; ctx.restore();
-    const w = tw + pad * 2, h = fs * 1.7;
-    emb = mk(w * dpr, h * dpr);
-    const g = emb.getContext('2d'); g.scale(dpr, dpr);
-    g.font = font; g.textBaseline = 'alphabetic';
-    g.lineJoin = 'round'; g.strokeStyle = '#fff3dd'; g.lineWidth = 1.2 * s;
-    g.fillStyle = '#fff3dd'; g.fillText('Confirmed', pad, fs * 1.1); g.strokeText('Confirmed', pad, fs * 1.1);
-    g.globalCompositeOperation = 'source-atop';
-    const tg = g.createLinearGradient(0, fs * 0.3, 0, fs * 1.3);
-    tg.addColorStop(0, 'rgba(255,255,255,.5)'); tg.addColorStop(1, 'rgba(226,170,120,.5)');
-    g.fillStyle = tg; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(170,104,56,.4)'; g.lineWidth = 0.8;
-    g.beginPath();
-    for (let x = -h; x < w; x += 2.3) { g.moveTo(x, h); g.lineTo(x + h * 0.42, 0); }
-    g.stroke();
-    emb._w = w; emb._h = h; emb._base = fs * 1.1; emb._fs = fs;
-  }
-
-  // ---------- state ----------
-  let p = 0, v = 0, target = 0, mode = 'demo', locked = false;
-  let drag = null, keyW = 16, lastInput = -1e9, demoT = 0.25;
-  let th = 0, om = 0;                 // pull tab: angle from straight down, angular speed
-  let reveal = 0, glint = -1, dirty = true, paused = false, raf = 0, last = 0;
-  let xm = 0; const sx = new Float32Array(600), sg = new Float32Array(600); let sn = 0;
-
-  const KEYS = [[0, 0], [0.55, 0], [1.45, 0.34], [1.7, 0.34], [2.6, 0.69], [2.85, 0.69], [3.75, 1], [5.6, 1], [7.5, 0], [8.4, 0]];
-  function demoTarget(t) {
-    t %= KEYS[KEYS.length - 1][0];
-    for (let i = 1; i < KEYS.length; i++) if (t <= KEYS[i][0]) {
-      const [ta, pa] = KEYS[i - 1], [tb, pb] = KEYS[i];
-      const u = (t - ta) / (tb - ta || 1), e = u * u * u * (u * (u * 6 - 15) + 10);
-      return pa + (pb - pa) * e;
-    }
-    return 0;
-  }
-  function startDemo() { mode = 'demo'; demoT = p > 0.5 ? 3.75 : 0; v *= 0.5; }
-
-  function gap(x) {
-    const d = x - xm, e = xe - x;
-    if (d <= 0 || e <= 0) return 0;
-    return G * (1 - Math.exp(-d / L1)) * (1 - Math.exp(-e / L2));
-  }
-  function dgap(x) {
-    const d = x - xm, e = xe - x;
-    if (d <= 0 || e <= 0) return 0;
-    const a = Math.exp(-d / L1), b = Math.exp(-e / L2);
-    return G * (a / L1 * (1 - b) - (1 - a) * b / L2);
-  }
-
-  function step(dt) {
-    const now = performance.now();
-    if (mode !== 'demo' && !drag && now - lastInput > 2500 && !RM.matches) startDemo();
-    if (mode === 'demo') { demoT += dt; target = demoTarget(demoT); }
-
-    let w, z, rest = 0;
-    if (mode === 'drag') { w = 42; z = 1; }
-    else if (mode === 'key') { w = keyW; z = 1; }
-    else if (mode === 'free') { if (target > 0.5) { w = 22; z = 0.75; rest = 0.25; } else { w = 10.5; z = 0.45; rest = 0.34; } }
-    else { w = 16; z = 1; }
-
-    const range = xsMax - xsMin, n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
-    for (let i = 0; i < n && h > 0; i++) {
-      const v0 = v;
-      v += (w * w * (target - p) - 2 * z * w * v) * h;
-      v = clamp(v, -3.6, 3.6);
-      p += v * h;
-      if (p < 0) { p = 0; v = -v * rest; } else if (p > 1) { p = 1; v = -v * rest; }
-      const ax = clamp((v - v0) * range / h, -32000 * s, 32000 * s), vx = v * range;
-      const c = Math.cos(th);
-      om += (-135 * Math.sin(th) - ax / LP * c - 0.05 / s * vx * c - 3.1 * om) * h;
-      th += om * h;
-      if (th > 1.72) { th = 1.72; om = -om * 0.3; } else if (th < -1.72) { th = -1.72; om = -om * 0.3; }
-    }
-    if (Math.abs(v) < 1e-3 && Math.abs(target - p) < 2e-4) { p = target; v = 0; }
-    if (Math.abs(om) < 2e-3 && Math.abs(th) < 2e-3 && v === 0) { th = 0; om = 0; }
-
-    if (!locked && p >= 0.985) { locked = true; glint = 0; sync(); }
-    else if (locked && p < 0.94) { locked = false; sync(); }
-    if (locked && reveal < 1) reveal = Math.min(1, reveal + dt / 0.6);
-    if (!locked && reveal > 0) reveal = Math.max(0, reveal - dt / 0.24);
-    if (glint >= 0) { glint += dt / 0.75; if (glint > 1) glint = -1; }
-  }
-
-  let lastNow = -1;
-  function sync() {
-    const t = locked ? 'Confirmed' : 'Slide to confirm';
-    thumb.setAttribute('aria-valuetext', t);
-    thumb.setAttribute('aria-valuenow', String(Math.round(p * 100)));
-  }
-
-  // ---------- drawing ----------
-  function edge(sign, off, xl, xr, move) {
-    const y = cy + sign * off;
-    if (move) ctx.moveTo(xl, y); else ctx.lineTo(xl, y);
-    for (let i = 0; i < sn; i++) ctx.lineTo(sx[i], cy + sign * (sg[i] + off));
-    ctx.lineTo(xr, y);
-  }
-  function edgeBack(sign, off, xl, xr) {
-    const y = cy + sign * off;
-    ctx.lineTo(xr, y);
-    for (let i = sn - 1; i >= 0; i--) ctx.lineTo(sx[i], cy + sign * (sg[i] + off));
-    ctx.lineTo(xl, y);
-  }
-  function line(sign, off, lw, style, xl, xr) {
-    ctx.beginPath(); edge(sign, off, xl, xr, true);
-    ctx.lineWidth = lw; ctx.strokeStyle = style; ctx.stroke();
-  }
-
-  function pullPath(part) {
-    ctx.beginPath();
-    if (part === 0) { rr(ctx, -8.6, -6.2, 17.2, 25, 8.6); rr(ctx, -4.3, -1.9, 8.6, 16.4, 4.3); }
-    else {
-      ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.quadraticCurveTo(10, 14, 10.4, 16.4);
-      ctx.lineTo(13.2, 38); ctx.quadraticCurveTo(14, 50, 0, 50); ctx.quadraticCurveTo(-14, 50, -13.2, 38);
-      ctx.lineTo(-10.4, 16.4); ctx.quadraticCurveTo(-10, 14, -8, 14); ctx.closePath();
-      rr(ctx, -5.2, 27.5, 10.4, 14, 5.2);
-    }
-  }
-
-  function draw(now) {
-    const xs = xsMin + p * (xsMax - xsMin);
-    xm = xs + 9 * k;
-    sn = 0;
-    for (let x = xm; x < xe; x += 6) { sx[sn] = x; sg[sn] = gap(x); sn++; }
-    sx[sn] = xe; sg[sn] = 0; sn++;
-    const xl = x0 - 3 * k, xr = x1 + 3 * k;
-
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(fabric, 0, 0);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-
-    // stitched word above the closed zip
-    if (reveal > 0 && emb) {
-      const u = reveal, e = u * u * (3 - 2 * u), ex = W / 2 - emb._w / 2, ey = cy - Math.max(STITCH + 30 * s, (W < 700 ? 39 : 60) + 6 + emb._fs * 0.3) - emb._base;
-      ctx.save();
-      ctx.beginPath(); ctx.rect(ex, ey, emb._w * e, emb._h); ctx.clip();
-      ctx.shadowColor = 'rgba(104,18,0,.7)'; ctx.shadowBlur = 2.2 * dpr; ctx.shadowOffsetY = 1.8 * dpr; ctx.shadowOffsetX = 0.6 * dpr;
-      ctx.drawImage(emb, ex, ey, emb._w, emb._h);
-      ctx.restore();
-    }
-
-    // the loft around the opening: a soft raised welt, lit from above
-    const welt = (off, dy, lw, col) => {
-      ctx.beginPath();
-      edge(-1, off, x0 - 2, x1 + 2, true);
-      ctx.arc(x1 + 2, cy, off, -Math.PI / 2, Math.PI / 2);
-      edgeBack(1, off, x0 - 2, x1 + 2);
-      ctx.arc(x0 - 2, cy, off, Math.PI / 2, Math.PI * 1.5);
-      ctx.closePath();
-      ctx.save(); ctx.translate(0, dy); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); ctx.restore();
-    };
-    ctx.save();
-    ctx.shadowColor = 'rgba(70,4,0,.5)'; ctx.shadowBlur = 16 * dpr * s; ctx.shadowOffsetY = 7 * dpr * s;
-    welt(FOLD + 2 * k, 0, 4 * k, 'rgba(84,10,0,.5)');
-    ctx.restore();
-
-    // pocket lining seen through the opening
-    ctx.save();
-    ctx.beginPath(); edge(-1, EYE, xl, xr, true); edgeBack(1, EYE, xl, xr); ctx.closePath(); ctx.clip();
-    const yt = cy - G - BQ, yb = cy + G + BQ;
-    const lg = ctx.createLinearGradient(0, yt, 0, yb);
-    lg.addColorStop(0, '#121838'); lg.addColorStop(0.55, '#232d62'); lg.addColorStop(1, '#1a2250');
-    ctx.fillStyle = lg; ctx.fillRect(xl, yt - 4, xr - xl, yb - yt + 8);
-    if (twill) {
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = ctx.createPattern(twill, 'repeat');
-      ctx.fillRect(xl * dpr, (yt - 4) * dpr, (xr - xl) * dpr, (yb - yt + 8) * dpr);
-      ctx.restore();
-    }
-    // printed line on the lining, only where the two rows have actually parted
-    if (p < 0.99) {
-      ctx.save(); ctx.beginPath(); ctx.rect(xm + 14 * k, cy - G - BQ, xr - xm, (G + BQ) * 2); ctx.clip();
-      ctx.font = `600 ${fsLine}px Archivo, "Helvetica Neue", Arial, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if ('letterSpacing' in ctx) ctx.letterSpacing = W < 700 ? '0px' : '0.035em';
-      const tw = ctx.measureText('Slide to confirm').width; lineW = tw;
-      if (RM.matches) ctx.fillStyle = 'rgba(255,238,212,.92)';
-      else {
-        const a = lineX - tw / 2 - 90, b = lineX + tw / 2 + 90, u = ((now / 2600) % 1) * 1.5 - 0.25;
-        const tg = ctx.createLinearGradient(a, 0, b, 0), c0 = 'rgba(255,238,212,.6)';
-        tg.addColorStop(0, c0); tg.addColorStop(clamp(u - 0.16, 0, 1), c0);
-        tg.addColorStop(clamp(u, 0, 1), 'rgba(255,248,235,1)');
-        tg.addColorStop(clamp(u + 0.16, 0, 1), c0); tg.addColorStop(1, c0);
-        ctx.fillStyle = tg;
-      }
-      ctx.fillText('Slide to confirm', lineX, cy + 1);
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-      ctx.restore();
-    }
-    // upper lip throws shade on the lining, lower lip bounces a little orange back
-    for (const [lw, a] of [[46, 0.13], [30, 0.15], [17, 0.18], [8, 0.22]]) line(-1, EYE, lw * s, `rgba(3,5,24,${a})`, xl, xr);
-    line(1, EYE, 16 * s, 'rgba(255,110,60,.10)', xl, xr);
-    ctx.restore();
-
-    // zipper tape, fold and topstitch on both panels
-    for (const sign of [-1, 1]) {
-      line(sign, BQ + TAPE / 2 - 1.2 * k, TAPE + 2.4 * k, sign < 0 ? '#b2321a' : '#bd3a1e', xl, xr);
-      ctx.setLineDash([1.4 * k, 1.5 * k]);
-      line(sign, BQ + TAPE / 2 - 1.2 * k, TAPE + 2.4 * k, 'rgba(255,170,130,.2)', xl, xr);
-      ctx.setLineDash([]);
-      line(sign, FOLD - 0.4 * k, 2.2 * k, 'rgba(84,10,0,.6)', xl, xr);
-      line(sign, FOLD + 1.9 * k, 2.6 * k, sign < 0 ? 'rgba(255,190,150,.34)' : 'rgba(255,206,170,.6)', xl, xr);
-    }
-    // one continuous run of stitches around the whole zip
-    ctx.lineCap = 'round'; ctx.setLineDash([7.5 * s, 4.6 * s]);
-    welt(STITCH, 1.3 * s, 2.6 * s, 'rgba(92,12,0,.6)');
-    welt(STITCH, 0, 1.9 * s, '#f9a878');
-    ctx.setLineDash([]); ctx.lineCap = 'butt';
-
-    // teeth: meshed behind the slider, splayed along each lip ahead of it
-    const drawRow = (xsArr, spr, sign) => {
-      for (let i = 0; i < xsArr.length; i++) {
-        const x = xsArr[i];
-        if (x <= xm) {
-          ctx.setTransform(dpr, 0, 0, dpr, dpr * x, dpr * (cy + sign * BQ));
-        } else {
-          const gg = gap(x), a = Math.atan(dgap(x)) * sign, c = Math.cos(a) * dpr, sn2 = Math.sin(a) * dpr;
-          ctx.setTransform(c, sn2, -sn2, c, dpr * x, dpr * (cy + sign * (BQ + gg)));
-        }
-        ctx.drawImage(spr, -spr._ox, -spr._oy, spr._w, spr._h);
-      }
-    };
-    drawRow(topX, sprTop, -1); drawRow(botX, sprBot, 1);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    // a line of light runs down the chain when it locks
-    if (glint >= 0) {
-      const gx = x0 + (x1 - x0) * (glint * 1.3 - 0.15), gw = 170 * s;
-      ctx.globalCompositeOperation = 'lighter';
-      for (const [arr, spr, sign] of [[topX, sprTop, -1], [botX, sprBot, 1]]) for (let i = 0; i < arr.length; i++) {
-        const d = Math.abs(arr[i] - gx) / gw;
-        if (d >= 1 || arr[i] > xm) continue;
-        ctx.globalAlpha = 0.75 * (1 - d) * (1 - d);
-        ctx.drawImage(spr, arr[i] - spr._ox, cy + sign * BQ - spr._oy, spr._w, spr._h);
-      }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    }
-
-    // end stops
-    for (const ex of [x0 - 1.5 * k, x1 + 1.5 * k]) {
-      const hh = BQ + 3.5 * k, ww = 9.5 * k;
-      const mg = ctx.createLinearGradient(0, cy - hh, 0, cy + hh);
-      mg.addColorStop(0, '#fffdf7'); mg.addColorStop(0.3, '#d8d3cb'); mg.addColorStop(0.75, '#7d7873'); mg.addColorStop(1, '#a8846f');
-      ctx.save();
-      ctx.shadowColor = 'rgba(60,6,0,.5)'; ctx.shadowBlur = 4 * dpr * k; ctx.shadowOffsetY = 2.5 * dpr * k;
-      ctx.fillStyle = mg; ctx.beginPath(); rr(ctx, ex - ww / 2, cy - hh, ww, hh * 2, 2.6 * k); ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(46,34,28,.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); rr(ctx, ex - ww / 2, cy - hh, ww, hh * 2, 2.6 * k); ctx.stroke();
-    }
-
-    // slider body
-    const S = sprBody._s;
-    ctx.drawImage(sprBody, xs - S / 2, cy - S / 2, S, S);
-
-    // pull tab swinging from the bridge
-    const px = xs - 2 * k, sw = Math.sin(th);
-    ctx.save();
-    ctx.translate(px, cy); ctx.rotate(-th); ctx.scale(k, k);
-    const hl = clamp(0.36 + 0.3 * sw + 0.12 * Math.sin(om * 0.2), 0.08, 0.92);
-    const mg = ctx.createLinearGradient(-13, 0, 13, 0);
-    mg.addColorStop(0, '#7f7a75'); mg.addColorStop(Math.max(0.02, hl - 0.2), '#bcb7b0');
-    mg.addColorStop(hl, '#fffdf8'); mg.addColorStop(Math.min(0.98, hl + 0.26), '#aaa59e'); mg.addColorStop(1, '#67625e');
-    ctx.fillStyle = mg;
-    for (const part of [0, 1]) {
-      ctx.shadowColor = 'rgba(64,6,0,.46)'; ctx.shadowBlur = 8 * dpr * k;
-      ctx.shadowOffsetX = (3 + sw * 3) * dpr * k; ctx.shadowOffsetY = 7 * dpr * k;
-      pullPath(part); ctx.fill('evenodd');
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = 'rgba(46,34,28,.6)'; ctx.lineWidth = 0.9; ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-8.8, 19); ctx.lineTo(-11.2, 38); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-5, 20); ctx.lineTo(5, 20); ctx.moveTo(-5.4, 23.5); ctx.lineTo(5.4, 23.5); ctx.stroke();
-    ctx.restore(); ctx.lineCap = 'butt';
-
-    ctx.drawImage(sprBridge, xs - 2 * k - sprBridge._w / 2, cy - sprBridge._h / 2, sprBridge._w, sprBridge._h);
-
-    thumb.style.transform = `translate(${(xs - 36 * k).toFixed(1)}px,${(cy - 30 * k).toFixed(1)}px)`;
-  }
-
-  function frame(t) {
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
-    step(dt);
-    const moving = v !== 0 || p !== target || th !== 0 || om !== 0 || glint >= 0 || (reveal > 0 && reveal < 1);
-    if (moving || dirty || (!RM.matches && p < 0.99)) { draw(t); dirty = false; }
-    const pv = Math.round(p * 100);
-    if (pv !== lastNow) { lastNow = pv; sync(); }
-  }
-  function play() { if (paused || raf) return; last = performance.now(); raf = requestAnimationFrame(frame); }
-  function stop() { cancelAnimationFrame(raf); raf = 0; }
-
-  // ---------- input ----------
-  const touched = () => { lastInput = performance.now(); };
-  const localX = e => e.clientX - stage.getBoundingClientRect().left;
-  const toP = x => clamp((x - xsMin) / (xsMax - xsMin), 0, 1);
-
-  stage.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const x = localX(e), xs = xsMin + p * (xsMax - xsMin);
-    drag = { id: e.pointerId, off: Math.abs(x - xs) < 40 * k + 12 ? x - xs : 0 };
-    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
-    mode = 'drag'; target = toP(x - drag.off); stage.classList.add('held'); touched();
-    e.preventDefault();
-  });
-  stage.addEventListener('pointermove', e => {
-    if (!drag || e.pointerId !== drag.id) return;
-    target = toP(localX(e) - drag.off); touched();
-  });
-  const release = e => {
-    if (!drag || e.pointerId !== drag.id) return;
-    drag = null; stage.classList.remove('held');
-    mode = 'free'; target = p >= 0.92 ? 1 : 0; touched();
-  };
-  stage.addEventListener('pointerup', release);
-  stage.addEventListener('pointercancel', release);
-  stage.addEventListener('lostpointercapture', release);
-
-  document.addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || drag) return;
-    const base = mode === 'key' ? target : p;
-    let t = null, w = 16;
-    switch (e.key) {
-      case 'ArrowRight': case 'ArrowUp': t = base + 0.1; break;
-      case 'ArrowLeft': case 'ArrowDown': t = base - 0.1; break;
-      case 'Home': t = 0; w = 8; break;
-      case 'End': t = 1; w = 8; break;
-      case 'Enter': case ' ': case 'Spacebar': t = (locked || base >= 0.985) ? 0 : 1; w = 7; break;
-      default: return;
-    }
-    e.preventDefault();
-    if (e.repeat && w < 16) return;
-    mode = 'key'; keyW = w; target = clamp(t, 0, 1); touched();
-  });
-
-  addEventListener('message', e => {
-    if (e.data === 'lab:pause') { paused = true; stop(); }
-    else if (e.data === 'lab:play') { paused = false; play(); }
-  });
-  let rz = 0;
-  addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); });
-  RM.addEventListener && RM.addEventListener('change', () => { if (RM.matches && mode === 'demo') { mode = 'free'; target = p >= 0.92 ? 1 : 0; } dirty = true; });
-
-  layout();
-  if (RM.matches) { mode = 'free'; target = 0; }
-  if (document.fonts && document.fonts.load) {
-    Promise.all([document.fonts.load('64px "Mr Dafoe"'), document.fonts.load('600 26px Archivo')])
-      .then(() => { buildEmb(); dirty = true; }).catch(() => {});
-  }
-  play();
-})();
+/* ---------- 조정판 (?tune 일 때만) ---------- */
+if(tune){const el=document.createElement('div');el.id='tune';document.body.append(el);const outs={},ins={};
+ ['pointerdown','pointermove','pointerup'].forEach(n=>el.addEventListener(n,e=>e.stopPropagation()));
+ const hold=(name,val)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{if(val===null){lastInput=-1e9;startDemo()}else{mode='hold';keyW=8;target=val}};return b};
+ el.append(hold('열림',0),hold('반',.5),hold('닫힘',1),hold('시연',null));
+ PR.forEach(r=>{if(r[1]===null){const h=document.createElement('h4');h.textContent=r[0];el.append(h);return}
+  const[key,name,mn,mx,def,st]=r,l=document.createElement('label');l.innerHTML=`<span>${name}</span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${V[key]}"><output>${V[key]}</output>`;
+  const i=l.querySelector('input');ins[key]=i;outs[key]=l.querySelector('output');i.oninput=()=>{V[key]=+i.value;outs[key].textContent=i.value;if(key==='uZm')layout();dirty=true;show()};el.append(l)});
+ const str=()=>PR.filter(r=>r[1]!==null&&V[r[0]]!==r[4]).map(r=>r[0]+'='+V[r[0]]).join(';');
+ const ta=document.createElement('textarea');ta.readOnly=true;const show=()=>ta.value=str()||'(처음 값 그대로)';
+ const b1=document.createElement('button');b1.textContent='값 복사';b1.onclick=()=>{show();navigator.clipboard?.writeText(ta.value);b1.textContent='복사됨';setTimeout(()=>b1.textContent='값 복사',900)};
+ const b2=document.createElement('button');b2.textContent='처음으로';b2.onclick=()=>{PR.forEach(r=>{if(r[1]!==null){V[r[0]]=r[4];ins[r[0]].value=r[4];outs[r[0]].textContent=r[4]}});layout();dirty=true;show()};
+ el.append(b1,b2,ta);show()}
 </script>
 </body>
 </html>

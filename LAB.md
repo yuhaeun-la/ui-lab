@@ -20,7 +20,8 @@
 {no:5,key:'zip',title:'Zip to confirm',sub:'Slide to confirm, as a zipper',date:'2026-12-23',bg:'#c8431f',band:120,
  what:'One line. What it is.',
  why:'One line. What about the interaction caught your eye.',
- how:'Two sentences at most. How it works.',
+ how:'Two sentences at most. How it works.',   // 길어지면 문단 배열 ['...','...'] 로 써도 된다
+ steps:['What you tried first.','Why you changed.'],   // 선택. "How it got here" 로 나온다
  fix:'One line. What still bothers you.',
  ref:{title:'원작 제목',by:'만든 사람',url:'원문 주소',via:'https://recent.design/i/<id>-<slug>'}},
 ```
@@ -57,6 +58,7 @@
 - 메모(`what`, `why`, `how`, `fix`)는 만든 사람이 적어 둔 작업 메모처럼 짧게 쓴다. 소개하거나 권하는 말투를 쓰지 않는다.
   - 좋음: "Soft glass. It keeps wobbling after you let go."
   - 나쁨: "This experiment explores a delightful jelly-like interaction."
+- 여기까지 온 과정(`steps`)을 적는다: 먼저 해 본 것, 왜 바꿨는지, 무엇이 통했는지. 잘 된 것만 적지 않는다. 주인의 말: "만든 과정쓸떄 꼭 이런것도 적어줘".
 - em dash(—)와 느낌표를 쓰지 않는다.
 
 ## 남의 작업을 참고할 때
