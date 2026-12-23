@@ -1,5 +1,15 @@
 /* 실험 목록. 서랍 하나가 항목 하나다. 번호(no)가 큰 것이 위에 나온다. 넣는 규칙은 LAB.md 를 따른다 */
 window.LAB=[
+{no:5,key:'peel',title:'Peel first',sub:'A new button, still under its film',date:'2026-12-23',bg:'#f0bc12',band:120,
+ what:'A gloss black button with the protective film still on. Peel it, then press.',
+ why:'Nobody has to tell you it is new. You want the film off before you want the button.',
+ how:'The film folds along a straight line set by where you pull from and how far. The lifted part is the same outline mirrored across that line and drawn as the sticky side. Let go early and it lies back down with air trapped under it.',
+ steps:['The textbook page curl folds on the halfway line between the corner and the finger. Pull the tab outward and that flips the whole film at once, so only the inward part of the pull counts.',
+  'Grabbing the middle gives no corner to lift. Pull left and the tab end comes up, pull right and the far end does.',
+  'A grey tint is not what makes it look covered. The sharp window reflection goes soft under the film, and comes back when it is off.',
+  'In the first screenshots the flap read as grey paper. Made it clearer, gave it a second streak of light along the fold and a heavier shadow.'],
+ fix:'The fold is a flat mirror, so the film bends like paper, not plastic. It never stretches before it lets go.',
+ ref:{title:'Button Film Peel',by:'ozkan',url:'https://x.com/ozkanhancioglu/status/2129511665926361455',via:'https://recent.design/i/y7fky88-save-button-film-peel'}},
 {no:4,key:'fps',title:'12 fps',sub:'Smooth motion, choppy shapes',date:'2026-12-23',bg:'#070707',band:120,
  what:'Cut-paper posters you can drag. The cards glide at 60, the scissors only cut at 12.',
  why:'Low frame rate usually reads as a bug. Kept to the outline only, it reads as handmade.',
