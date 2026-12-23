@@ -1,4 +1,4 @@
-/* UI 실험실 — 전시장처럼: 종이색 바탕, 화면이 전시물 */
+/* UI 실험실 — 전시장처럼: 어두운 벽에 화면이 전시물 */
 @font-face {
   font-family: "Fraunces";
   src: url("fonts/Fraunces144-Regular.ttf") format("truetype");
@@ -15,26 +15,17 @@
 }
 
 :root {
-  --bg: #f2efe9;
-  --surface: #fbfaf7;
-  --ink: #161513;
-  --muted: #66625a;
-  --line: #dcd7cc;
-  --accent: #0e4a47;
-  --shadow: 0 34px 70px -28px rgba(40, 30, 12, 0.42), 0 2px 6px rgba(40, 30, 12, 0.08);
+  /* 기기 설정과 상관없이 어두운 화면을 기본으로 쓴다 */
+  color-scheme: dark;
+  --bg: #121311;
+  --surface: #1a1b19;
+  --ink: #eeeae2;
+  --muted: #a29d93;
+  --line: #2e2f2b;
+  --accent: #8fd0c6;
+  --shadow: 0 34px 70px -28px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --display: "Fraunces", "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121311;
-    --surface: #1a1b19;
-    --ink: #eeeae2;
-    --muted: #a29d93;
-    --line: #2e2f2b;
-    --accent: #8fd0c6;
-    --shadow: 0 34px 70px -28px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }

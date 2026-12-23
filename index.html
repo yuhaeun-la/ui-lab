@@ -13,7 +13,7 @@ layout: default
   {% for post in shelf %}
   <article class="exhibit">
     <div class="phone">
-      <iframe src="{{ '/demo/' | relative_url }}?design={{ post.demo }}&amp;embed=1" title="{{ post.title }} 화면" width="320" height="692" loading="lazy"></iframe>
+      <iframe src="{{ '/demo/' | relative_url }}?design={{ post.demo }}&amp;embed=1&amp;scheme=dark" title="{{ post.title }} 화면" width="320" height="692" loading="lazy"></iframe>
     </div>
     <div class="cap">
       <span class="no">{{ forloop.index | prepend: '0' }}</span>

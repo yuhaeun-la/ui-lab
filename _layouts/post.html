@@ -12,10 +12,10 @@ layout: default
   <div class="post-grid wrap">
     <aside class="stage" aria-label="{{ page.title }} 화면 시연">
       <div class="phone">
-        <iframe src="{{ '/demo/' | relative_url }}?design={{ page.demo }}&amp;embed=1" title="{{ page.title }} 화면" width="320" height="692"></iframe>
+        <iframe src="{{ '/demo/' | relative_url }}?design={{ page.demo }}&amp;embed=1&amp;scheme=dark" title="{{ page.title }} 화면" width="320" height="692"></iframe>
       </div>
       <p class="stage-note">유리 구를 위로 끌어 올리거나 눌러 보세요. 열린 뒤 "Get started"를 누르면 처음으로 돌아갑니다.</p>
-      <p class="stage-note"><a href="{{ '/demo/' | relative_url }}?design={{ page.demo }}&amp;embed=1">새 창에서 열기<span aria-hidden="true"> ↗</span></a></p>
+      <p class="stage-note"><a href="{{ '/demo/' | relative_url }}?design={{ page.demo }}&amp;embed=1&amp;scheme=dark">새 창에서 열기<span aria-hidden="true"> ↗</span></a></p>
     </aside>
     <div class="prose">
 {{ content }}
