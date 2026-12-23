@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zip to confirm</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600&family=Mr+Dafoe&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e04a24; }
+  #stage {
+    position: fixed; inset: 0; overflow: hidden;
+    touch-action: none; cursor: grab;
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  #stage.held { cursor: grabbing; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #thumb {
+    position: absolute; left: 0; top: 0; width: 72px; height: 60px;
+    border-radius: 22px; outline: none; touch-action: none;
+  }
+  #thumb:focus-visible {
+    outline: 3px dashed #fff1d8; outline-offset: 5px;
+    box-shadow: 0 0 0 5px rgba(96, 16, 0, .42);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="thumb" role="slider" tabindex="0" aria-label="Slide to confirm"
+       aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Slide to confirm"></div>
+</div>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const cv = document.getElementById('c');
+  const thumb = document.getElementById('thumb');
+  const ctx = cv.getContext('2d');
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const TAU = Math.PI * 2;
+
+  // ---------- layout ----------
+  let W = 0, H = 0, dpr = 1, s = 1, k = 1.5, cy = 0;
+  let x0, x1, xe, xsMin, xsMax;
+  let P, TW, TL, OV, BQ, G, L1, L2, TAPE, EYE, FOLD, STITCH, LP;
+  let topX = [], botX = [];
+  let fabric, sprTop, sprBot, sprBody, sprBridge, emb, twill;
+  let fsLine = 26, lineW = 200, lineX = 0;
+
+  function mk(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
+  function rr(g, x, y, w, h, r) {
+    if (typeof r === 'number') r = [r, r, r, r];
+    const [a, b, c, d] = r;
+    g.moveTo(x + a, y); g.lineTo(x + w - b, y); g.quadraticCurveTo(x + w, y, x + w, y + b);
+    g.lineTo(x + w, y + h - c); g.quadraticCurveTo(x + w, y + h, x + w - c, y + h);
+    g.lineTo(x + d, y + h); g.quadraticCurveTo(x, y + h, x, y + h - d);
+    g.lineTo(x, y + a); g.quadraticCurveTo(x, y, x + a, y); g.closePath();
+  }
+  // deterministic random so the cloth looks the same on every load
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const rr2 = (a, b) => a + (b - a) * rnd();
+
+  function layout() {
+    W = stage.clientWidth || innerWidth; H = stage.clientHeight || innerHeight;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    s = clamp(W / 1180, 0.66, 1); k = 1.75 * s;     // s: stage scale, k: hardware scale
+    cy = Math.round(H / 2);
+    const pad = Math.max(42, W * 0.05);
+    x0 = pad; x1 = W - pad; xe = x1 - 2;
+    P = 17 * k; TW = 7.7 * k; TL = 16 * k; OV = 7 * k; BQ = TL - OV;
+    const small = W < 700;
+    G = small ? 34 : 38 * s; L1 = small ? 52 : 112 * s; L2 = small ? 34 : 66 * s; TAPE = 9 * k;
+    EYE = BQ - 1.5 * k; FOLD = BQ + TAPE; STITCH = FOLD + 7 * k; LP = 50 * k;
+    xsMin = x0 + 31 * k; xsMax = x1 - 25 * k;
+    topX = []; botX = [];
+    for (let x = x0 + 7 * k; x <= x1 - 5 * k; x += P) topX.push(x);
+    for (let x = x0 + 7 * k + P / 2; x <= x1 - 5 * k; x += P) botX.push(x);
+    fsLine = Math.max(16, Math.round(30 * s));
+    lineX = x0 + (x1 - x0) * (small ? 0.585 : 0.57);
+    thumb.style.width = 72 * k + 'px'; thumb.style.height = 60 * k + 'px';
+    seed = 7;
+    buildFabric(); buildTeeth(); buildSlider(); buildTwill(); buildEmb();
+    dirty = true;
+  }
+
+  // ---------- static cloth ----------
+  function buildFabric() {
+    fabric = mk(cv.width, cv.height);
+    const g = fabric.getContext('2d'); g.scale(dpr, dpr);
+    let lg = g.createLinearGradient(0, 0, W * 0.25, H);
+    lg.addColorStop(0, '#ec5c30'); lg.addColorStop(0.5, '#e04a24'); lg.addColorStop(1, '#d03d1b');
+    g.fillStyle = lg; g.fillRect(0, 0, W, H);
+
+    // uneven loft: big soft blobs
+    for (let i = 0; i < 22; i++) {
+      const bx = rr2(0, W), by = rr2(0, H), br = rr2(120, 380) * (0.6 + 0.4 * s), light = rnd() > 0.5;
+      const rg = g.createRadialGradient(bx, by, 0, bx, by, br);
+      rg.addColorStop(0, light ? 'rgba(255,170,120,.075)' : 'rgba(110,10,0,.075)');
+      rg.addColorStop(1, light ? 'rgba(255,170,120,0)' : 'rgba(110,10,0,0)');
+      g.fillStyle = rg; g.fillRect(bx - br, by - br, br * 2, br * 2);
+    }
+
+    // quilting seams
+    const seams = [];
+    for (let j = 0; ; j++) { const d = 160 + j * 118; if (cy - d < -70) break; seams.push(cy - d, cy + d); }
+    seams.sort((a, b) => a - b);
+    const bounds = [seams[0] - 118, ...seams, seams[seams.length - 1] + 118];
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const ya = bounds[i], yb = bounds[i + 1], h = yb - ya;
+      const pg = g.createLinearGradient(0, ya, 0, yb);
+      pg.addColorStop(0, 'rgba(92,10,0,.62)');
+      pg.addColorStop(Math.min(0.2, 10 / h), 'rgba(255,190,140,.22)');
+      pg.addColorStop(Math.min(0.45, 78 / h), 'rgba(255,190,140,0)');
+      pg.addColorStop(Math.max(0.55, 1 - 92 / h), 'rgba(92,10,0,0)');
+      pg.addColorStop(Math.max(0.8, 1 - 8 / h), 'rgba(92,10,0,.34)');
+      pg.addColorStop(1, 'rgba(92,10,0,.66)');
+      g.fillStyle = pg; g.fillRect(0, ya, W, h);
+    }
+    // each seam pinches the cloth: short soft gathers, drawn at half size so they stay soft
+    const q = 2, lo = mk(W / q + 2, H / q + 2), lg2 = lo.getContext('2d');
+    lg2.scale(1 / q, 1 / q); lg2.lineCap = 'round';
+    for (const y of seams) {
+      for (let x = -12; x < W + 12; x += rr2(11, 27)) {
+        for (const dir of [-1, 1]) {
+          if (rnd() < 0.15) continue;
+          const len = rr2(9, 30) * (dir < 0 ? 0.75 : 1), sl = rr2(-0.16, 0.16), a = rr2(0.07, 0.17), lw = rr2(3.5, 7);
+          const ex = x + sl * len, ey = y + dir * len;
+          let sg = lg2.createLinearGradient(x, y, ex, ey);
+          sg.addColorStop(0, `rgba(96,12,0,${a})`); sg.addColorStop(1, 'rgba(96,12,0,0)');
+          lg2.strokeStyle = sg; lg2.lineWidth = lw; lg2.beginPath(); lg2.moveTo(x, y); lg2.lineTo(ex, ey); lg2.stroke();
+          sg = lg2.createLinearGradient(x + lw, y, ex + lw, ey);
+          sg.addColorStop(0, `rgba(255,204,164,${a * 0.8})`); sg.addColorStop(1, 'rgba(255,204,164,0)');
+          lg2.strokeStyle = sg; lg2.lineWidth = lw * 0.9; lg2.beginPath(); lg2.moveTo(x + lw, y + dir * 2); lg2.lineTo(ex + lw, ey); lg2.stroke();
+        }
+      }
+    }
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(lo, 0, 0, lo.width * q, lo.height * q);
+    // satin sheen on the crown of each baffle
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const ya = bounds[i], h = bounds[i + 1] - ya, yc = ya + Math.min(30, h * 0.2);
+      const sh = g.createLinearGradient(0, yc - 16, 0, yc + 22);
+      sh.addColorStop(0, 'rgba(255,214,176,0)'); sh.addColorStop(0.4, 'rgba(255,214,176,.15)'); sh.addColorStop(1, 'rgba(255,214,176,0)');
+      g.fillStyle = sh; g.fillRect(0, yc - 16, W, 38);
+    }
+    for (const y of seams) {
+      g.setLineDash([7.5 * s, 4.6 * s]); g.lineCap = 'round';
+      g.strokeStyle = 'rgba(96,14,0,.6)'; g.lineWidth = 2.6 * s; g.beginPath(); g.moveTo(-4, y + 1.3); g.lineTo(W + 4, y + 1.3); g.stroke();
+      g.strokeStyle = '#f7a273'; g.lineWidth = 1.8 * s; g.beginPath(); g.moveTo(-4, y); g.lineTo(W + 4, y); g.stroke();
+      g.setLineDash([]);
+    }
+
+    // ripstop grid + grain, drawn in device pixels so it stays crisp
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const cell = Math.round(7 * dpr), rip = mk(cell, cell), rg2 = rip.getContext('2d');
+    rg2.fillStyle = 'rgba(255,214,180,.085)'; rg2.fillRect(0, 0, cell, 1); rg2.fillRect(0, 0, 1, cell);
+    rg2.fillStyle = 'rgba(90,10,0,.07)'; rg2.fillRect(0, 1, cell, 1); rg2.fillRect(1, 0, 1, cell);
+    g.fillStyle = g.createPattern(rip, 'repeat'); g.fillRect(0, 0, fabric.width, fabric.height);
+    const nz = mk(160, 160), ng = nz.getContext('2d'), id = ng.createImageData(160, 160);
+    for (let i = 0; i < id.data.length; i += 4) {
+      const v = rnd(); const w = v > 0.5 ? 255 : 40;
+      id.data[i] = w; id.data[i + 1] = w * 0.8; id.data[i + 2] = w * 0.6; id.data[i + 3] = Math.abs(v - 0.5) * 34;
+    }
+    ng.putImageData(id, 0, 0);
+    g.fillStyle = g.createPattern(nz, 'repeat'); g.fillRect(0, 0, fabric.width, fabric.height);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.56);
+    vg.addColorStop(0, 'rgba(70,0,0,0)'); vg.addColorStop(1, 'rgba(70,0,0,.26)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  }
+
+  function buildTwill() {
+    const n = Math.round(5 * dpr); twill = mk(n, n);
+    const g = twill.getContext('2d');
+    g.strokeStyle = 'rgba(160,180,255,.085)'; g.lineWidth = Math.max(1, dpr * 0.8);
+    g.beginPath(); g.moveTo(-1, n + 1); g.lineTo(n + 1, -1); g.moveTo(-1, 1); g.lineTo(1, -1); g.moveTo(n - 1, n + 1); g.lineTo(n + 1, n - 1); g.stroke();
+  }
+
+  // ---------- metal ----------
+  function buildTeeth() {
+    const pad = 5 * k, w = TW + pad * 2, h = TL + pad * 2;
+    const make = dir => {
+      const c = mk(w * dpr, h * dpr), g = c.getContext('2d');
+      g.scale(dpr, dpr); g.translate(w / 2, dir > 0 ? pad : h - pad);
+      const hw = TW / 2, Y = (a, b) => [Math.min(dir * a * TL, dir * b * TL), Math.abs(b - a) * TL];
+      const top = dir > 0 ? 0 : -TL;
+      const shape = () => {
+        g.beginPath();
+        let [y, hh] = Y(0, 0.4); rr(g, -hw, y, TW, hh, 1.3 * k);
+        [y, hh] = Y(0.3, 0.62); g.rect(-hw * 0.66, y, TW * 0.66, hh);
+        [y, hh] = Y(0.5, 1);
+        rr(g, -hw, y, TW, hh, dir > 0 ? [1.6 * k, 1.6 * k, hw * 0.95, hw * 0.95] : [hw * 0.95, hw * 0.95, 1.6 * k, 1.6 * k]);
+      };
+      const mg = g.createLinearGradient(0, top, 0, top + TL);
+      mg.addColorStop(0, '#fffdf7'); mg.addColorStop(0.22, '#e2ddd4'); mg.addColorStop(0.58, '#a39e97'); mg.addColorStop(0.9, '#6d6863'); mg.addColorStop(1, '#8a6f62');
+      g.shadowColor = 'rgba(3,4,22,.6)'; g.shadowBlur = 2.6 * dpr * k; g.shadowOffsetY = 2.2 * dpr * k;
+      g.fillStyle = mg; shape(); g.fill();
+      g.shadowColor = 'transparent';
+      g.strokeStyle = 'rgba(48,36,30,.55)'; g.lineWidth = 0.7; shape(); g.stroke();
+      // left bevel + head glint
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      g.fillRect(-hw + 0.7, top + TL * 0.06, 1.1 * k, TL * 0.3);
+      const [hy, hh] = Y(0.5, 1);
+      g.beginPath(); g.ellipse(-hw * 0.3, hy + hh * 0.36, hw * 0.34, hh * 0.2, 0, 0, TAU);
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.fill();
+      const [ny, nh] = Y(0.4, 0.5);
+      g.fillStyle = 'rgba(30,22,20,.3)'; g.fillRect(-hw, ny, TW, nh);
+      c._w = w; c._h = h; c._ox = w / 2; c._oy = dir > 0 ? pad : h - pad;
+      return c;
+    };
+    sprTop = make(1); sprBot = make(-1);
+  }
+
+  function bodyPath(g) {
+    g.beginPath();
+    g.moveTo(-28, -9); g.quadraticCurveTo(-28, -15.5, -21.5, -15.5); g.lineTo(-8, -16.5);
+    g.bezierCurveTo(4, -17.5, 10, -23.5, 20, -23.5); g.quadraticCurveTo(27, -23.5, 27, -17);
+    g.lineTo(27, -7); g.lineTo(22, 0); g.lineTo(27, 7);
+    g.lineTo(27, 17); g.quadraticCurveTo(27, 23.5, 20, 23.5);
+    g.bezierCurveTo(10, 23.5, 4, 17.5, -8, 16.5); g.lineTo(-21.5, 15.5); g.quadraticCurveTo(-28, 15.5, -28, 9);
+    g.closePath();
+  }
+  function buildSlider() {
+    const S = 92 * k;
+    sprBody = mk(S * dpr, S * dpr);
+    let g = sprBody.getContext('2d'); g.scale(dpr, dpr); g.translate(S / 2, S / 2); g.scale(k, k);
+    let mg = g.createLinearGradient(0, -24, 0, 24);
+    mg.addColorStop(0, '#fffdf8'); mg.addColorStop(0.14, '#e6e1d9'); mg.addColorStop(0.5, '#a8a39c'); mg.addColorStop(0.84, '#726d68'); mg.addColorStop(1, '#a37e6b');
+    g.shadowColor = 'rgba(70,6,0,.5)'; g.shadowBlur = 9 * dpr * k; g.shadowOffsetY = 5 * dpr * k; g.shadowOffsetX = 2 * dpr * k;
+    g.fillStyle = mg; bodyPath(g); g.fill();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = 'rgba(46,34,28,.6)'; g.lineWidth = 1; bodyPath(g); g.stroke();
+    // raised top face
+    g.save(); g.scale(0.84, 0.8);
+    mg = g.createLinearGradient(0, -24, 0, 24);
+    mg.addColorStop(0, '#d9d4cc'); mg.addColorStop(0.2, '#f8f5ef'); mg.addColorStop(0.6, '#bcb7b0'); mg.addColorStop(1, '#8c8781');
+    g.fillStyle = mg; bodyPath(g); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1; bodyPath(g); g.stroke();
+    g.restore();
+    sprBody._s = S;
+
+    const BW = 60 * k, BH = 40 * k;
+    sprBridge = mk(BW * dpr, BH * dpr);
+    g = sprBridge.getContext('2d'); g.scale(dpr, dpr); g.translate(BW / 2, BH / 2); g.scale(k, k);
+    mg = g.createLinearGradient(0, -7, 0, 7);
+    mg.addColorStop(0, '#ffffff'); mg.addColorStop(0.3, '#dcd7cf'); mg.addColorStop(0.7, '#8e8983'); mg.addColorStop(1, '#b9998a');
+    g.shadowColor = 'rgba(30,10,5,.55)'; g.shadowBlur = 4 * dpr * k; g.shadowOffsetY = 2.4 * dpr * k;
+    g.fillStyle = mg; g.beginPath(); rr(g, -19, -6.6, 34, 13.2, 6.6); g.fill();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = 'rgba(46,34,28,.55)'; g.lineWidth = 0.9; g.beginPath(); rr(g, -19, -6.6, 34, 13.2, 6.6); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-13, -3.6); g.lineTo(9, -3.6); g.stroke();
+    sprBridge._w = BW; sprBridge._h = BH;
+  }
+
+  // ---------- chain-stitched word ----------
+  function buildEmb() {
+    const fs = Math.round(74 * s), pad = Math.round(fs * 0.4);
+    const font = `${fs}px "Mr Dafoe", "Snell Roundhand", "Brush Script MT", cursive`;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.font = font;
+    const tw = ctx.measureText('Confirmed').width; ctx.restore();
+    const w = tw + pad * 2, h = fs * 1.7;
+    emb = mk(w * dpr, h * dpr);
+    const g = emb.getContext('2d'); g.scale(dpr, dpr);
+    g.font = font; g.textBaseline = 'alphabetic';
+    g.lineJoin = 'round'; g.strokeStyle = '#fff3dd'; g.lineWidth = 1.2 * s;
+    g.fillStyle = '#fff3dd'; g.fillText('Confirmed', pad, fs * 1.1); g.strokeText('Confirmed', pad, fs * 1.1);
+    g.globalCompositeOperation = 'source-atop';
+    const tg = g.createLinearGradient(0, fs * 0.3, 0, fs * 1.3);
+    tg.addColorStop(0, 'rgba(255,255,255,.5)'); tg.addColorStop(1, 'rgba(226,170,120,.5)');
+    g.fillStyle = tg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(170,104,56,.4)'; g.lineWidth = 0.8;
+    g.beginPath();
+    for (let x = -h; x < w; x += 2.3) { g.moveTo(x, h); g.lineTo(x + h * 0.42, 0); }
+    g.stroke();
+    emb._w = w; emb._h = h; emb._base = fs * 1.1; emb._fs = fs;
+  }
+
+  // ---------- state ----------
+  let p = 0, v = 0, target = 0, mode = 'demo', locked = false;
+  let drag = null, keyW = 16, lastInput = -1e9, demoT = 0.25;
+  let th = 0, om = 0;                 // pull tab: angle from straight down, angular speed
+  let reveal = 0, glint = -1, dirty = true, paused = false, raf = 0, last = 0;
+  let xm = 0; const sx = new Float32Array(600), sg = new Float32Array(600); let sn = 0;
+
+  const KEYS = [[0, 0], [0.55, 0], [1.45, 0.34], [1.7, 0.34], [2.6, 0.69], [2.85, 0.69], [3.75, 1], [5.6, 1], [7.5, 0], [8.4, 0]];
+  function demoTarget(t) {
+    t %= KEYS[KEYS.length - 1][0];
+    for (let i = 1; i < KEYS.length; i++) if (t <= KEYS[i][0]) {
+      const [ta, pa] = KEYS[i - 1], [tb, pb] = KEYS[i];
+      const u = (t - ta) / (tb - ta || 1), e = u * u * u * (u * (u * 6 - 15) + 10);
+      return pa + (pb - pa) * e;
+    }
+    return 0;
+  }
+  function startDemo() { mode = 'demo'; demoT = p > 0.5 ? 3.75 : 0; v *= 0.5; }
+
+  function gap(x) {
+    const d = x - xm, e = xe - x;
+    if (d <= 0 || e <= 0) return 0;
+    return G * (1 - Math.exp(-d / L1)) * (1 - Math.exp(-e / L2));
+  }
+  function dgap(x) {
+    const d = x - xm, e = xe - x;
+    if (d <= 0 || e <= 0) return 0;
+    const a = Math.exp(-d / L1), b = Math.exp(-e / L2);
+    return G * (a / L1 * (1 - b) - (1 - a) * b / L2);
+  }
+
+  function step(dt) {
+    const now = performance.now();
+    if (mode !== 'demo' && !drag && now - lastInput > 2500 && !RM.matches) startDemo();
+    if (mode === 'demo') { demoT += dt; target = demoTarget(demoT); }
+
+    let w, z, rest = 0;
+    if (mode === 'drag') { w = 42; z = 1; }
+    else if (mode === 'key') { w = keyW; z = 1; }
+    else if (mode === 'free') { if (target > 0.5) { w = 22; z = 0.75; rest = 0.25; } else { w = 10.5; z = 0.45; rest = 0.34; } }
+    else { w = 16; z = 1; }
+
+    const range = xsMax - xsMin, n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
+    for (let i = 0; i < n && h > 0; i++) {
+      const v0 = v;
+      v += (w * w * (target - p) - 2 * z * w * v) * h;
+      v = clamp(v, -3.6, 3.6);
+      p += v * h;
+      if (p < 0) { p = 0; v = -v * rest; } else if (p > 1) { p = 1; v = -v * rest; }
+      const ax = clamp((v - v0) * range / h, -32000 * s, 32000 * s), vx = v * range;
+      const c = Math.cos(th);
+      om += (-135 * Math.sin(th) - ax / LP * c - 0.05 / s * vx * c - 3.1 * om) * h;
+      th += om * h;
+      if (th > 1.72) { th = 1.72; om = -om * 0.3; } else if (th < -1.72) { th = -1.72; om = -om * 0.3; }
+    }
+    if (Math.abs(v) < 1e-3 && Math.abs(target - p) < 2e-4) { p = target; v = 0; }
+    if (Math.abs(om) < 2e-3 && Math.abs(th) < 2e-3 && v === 0) { th = 0; om = 0; }
+
+    if (!locked && p >= 0.985) { locked = true; glint = 0; sync(); }
+    else if (locked && p < 0.94) { locked = false; sync(); }
+    if (locked && reveal < 1) reveal = Math.min(1, reveal + dt / 0.6);
+    if (!locked && reveal > 0) reveal = Math.max(0, reveal - dt / 0.24);
+    if (glint >= 0) { glint += dt / 0.75; if (glint > 1) glint = -1; }
+  }
+
+  let lastNow = -1;
+  function sync() {
+    const t = locked ? 'Confirmed' : 'Slide to confirm';
+    thumb.setAttribute('aria-valuetext', t);
+    thumb.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+  }
+
+  // ---------- drawing ----------
+  function edge(sign, off, xl, xr, move) {
+    const y = cy + sign * off;
+    if (move) ctx.moveTo(xl, y); else ctx.lineTo(xl, y);
+    for (let i = 0; i < sn; i++) ctx.lineTo(sx[i], cy + sign * (sg[i] + off));
+    ctx.lineTo(xr, y);
+  }
+  function edgeBack(sign, off, xl, xr) {
+    const y = cy + sign * off;
+    ctx.lineTo(xr, y);
+    for (let i = sn - 1; i >= 0; i--) ctx.lineTo(sx[i], cy + sign * (sg[i] + off));
+    ctx.lineTo(xl, y);
+  }
+  function line(sign, off, lw, style, xl, xr) {
+    ctx.beginPath(); edge(sign, off, xl, xr, true);
+    ctx.lineWidth = lw; ctx.strokeStyle = style; ctx.stroke();
+  }
+
+  function pullPath(part) {
+    ctx.beginPath();
+    if (part === 0) { rr(ctx, -8.6, -6.2, 17.2, 25, 8.6); rr(ctx, -4.3, -1.9, 8.6, 16.4, 4.3); }
+    else {
+      ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.quadraticCurveTo(10, 14, 10.4, 16.4);
+      ctx.lineTo(13.2, 38); ctx.quadraticCurveTo(14, 50, 0, 50); ctx.quadraticCurveTo(-14, 50, -13.2, 38);
+      ctx.lineTo(-10.4, 16.4); ctx.quadraticCurveTo(-10, 14, -8, 14); ctx.closePath();
+      rr(ctx, -5.2, 27.5, 10.4, 14, 5.2);
+    }
+  }
+
+  function draw(now) {
+    const xs = xsMin + p * (xsMax - xsMin);
+    xm = xs + 9 * k;
+    sn = 0;
+    for (let x = xm; x < xe; x += 6) { sx[sn] = x; sg[sn] = gap(x); sn++; }
+    sx[sn] = xe; sg[sn] = 0; sn++;
+    const xl = x0 - 3 * k, xr = x1 + 3 * k;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(fabric, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+
+    // stitched word above the closed zip
+    if (reveal > 0 && emb) {
+      const u = reveal, e = u * u * (3 - 2 * u), ex = W / 2 - emb._w / 2, ey = cy - Math.max(STITCH + 30 * s, (W < 700 ? 39 : 60) + 6 + emb._fs * 0.3) - emb._base;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(ex, ey, emb._w * e, emb._h); ctx.clip();
+      ctx.shadowColor = 'rgba(104,18,0,.7)'; ctx.shadowBlur = 2.2 * dpr; ctx.shadowOffsetY = 1.8 * dpr; ctx.shadowOffsetX = 0.6 * dpr;
+      ctx.drawImage(emb, ex, ey, emb._w, emb._h);
+      ctx.restore();
+    }
+
+    // the loft around the opening: a soft raised welt, lit from above
+    const welt = (off, dy, lw, col) => {
+      ctx.beginPath();
+      edge(-1, off, x0 - 2, x1 + 2, true);
+      ctx.arc(x1 + 2, cy, off, -Math.PI / 2, Math.PI / 2);
+      edgeBack(1, off, x0 - 2, x1 + 2);
+      ctx.arc(x0 - 2, cy, off, Math.PI / 2, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.save(); ctx.translate(0, dy); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); ctx.restore();
+    };
+    ctx.save();
+    ctx.shadowColor = 'rgba(70,4,0,.5)'; ctx.shadowBlur = 16 * dpr * s; ctx.shadowOffsetY = 7 * dpr * s;
+    welt(FOLD + 2 * k, 0, 4 * k, 'rgba(84,10,0,.5)');
+    ctx.restore();
+
+    // pocket lining seen through the opening
+    ctx.save();
+    ctx.beginPath(); edge(-1, EYE, xl, xr, true); edgeBack(1, EYE, xl, xr); ctx.closePath(); ctx.clip();
+    const yt = cy - G - BQ, yb = cy + G + BQ;
+    const lg = ctx.createLinearGradient(0, yt, 0, yb);
+    lg.addColorStop(0, '#121838'); lg.addColorStop(0.55, '#232d62'); lg.addColorStop(1, '#1a2250');
+    ctx.fillStyle = lg; ctx.fillRect(xl, yt - 4, xr - xl, yb - yt + 8);
+    if (twill) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = ctx.createPattern(twill, 'repeat');
+      ctx.fillRect(xl * dpr, (yt - 4) * dpr, (xr - xl) * dpr, (yb - yt + 8) * dpr);
+      ctx.restore();
+    }
+    // printed line on the lining, only where the two rows have actually parted
+    if (p < 0.99) {
+      ctx.save(); ctx.beginPath(); ctx.rect(xm + 14 * k, cy - G - BQ, xr - xm, (G + BQ) * 2); ctx.clip();
+      ctx.font = `600 ${fsLine}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if ('letterSpacing' in ctx) ctx.letterSpacing = W < 700 ? '0px' : '0.035em';
+      const tw = ctx.measureText('Slide to confirm').width; lineW = tw;
+      if (RM.matches) ctx.fillStyle = 'rgba(255,238,212,.92)';
+      else {
+        const a = lineX - tw / 2 - 90, b = lineX + tw / 2 + 90, u = ((now / 2600) % 1) * 1.5 - 0.25;
+        const tg = ctx.createLinearGradient(a, 0, b, 0), c0 = 'rgba(255,238,212,.6)';
+        tg.addColorStop(0, c0); tg.addColorStop(clamp(u - 0.16, 0, 1), c0);
+        tg.addColorStop(clamp(u, 0, 1), 'rgba(255,248,235,1)');
+        tg.addColorStop(clamp(u + 0.16, 0, 1), c0); tg.addColorStop(1, c0);
+        ctx.fillStyle = tg;
+      }
+      ctx.fillText('Slide to confirm', lineX, cy + 1);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.restore();
+    }
+    // upper lip throws shade on the lining, lower lip bounces a little orange back
+    for (const [lw, a] of [[46, 0.13], [30, 0.15], [17, 0.18], [8, 0.22]]) line(-1, EYE, lw * s, `rgba(3,5,24,${a})`, xl, xr);
+    line(1, EYE, 16 * s, 'rgba(255,110,60,.10)', xl, xr);
+    ctx.restore();
+
+    // zipper tape, fold and topstitch on both panels
+    for (const sign of [-1, 1]) {
+      line(sign, BQ + TAPE / 2 - 1.2 * k, TAPE + 2.4 * k, sign < 0 ? '#b2321a' : '#bd3a1e', xl, xr);
+      ctx.setLineDash([1.4 * k, 1.5 * k]);
+      line(sign, BQ + TAPE / 2 - 1.2 * k, TAPE + 2.4 * k, 'rgba(255,170,130,.2)', xl, xr);
+      ctx.setLineDash([]);
+      line(sign, FOLD - 0.4 * k, 2.2 * k, 'rgba(84,10,0,.6)', xl, xr);
+      line(sign, FOLD + 1.9 * k, 2.6 * k, sign < 0 ? 'rgba(255,190,150,.34)' : 'rgba(255,206,170,.6)', xl, xr);
+    }
+    // one continuous run of stitches around the whole zip
+    ctx.lineCap = 'round'; ctx.setLineDash([7.5 * s, 4.6 * s]);
+    welt(STITCH, 1.3 * s, 2.6 * s, 'rgba(92,12,0,.6)');
+    welt(STITCH, 0, 1.9 * s, '#f9a878');
+    ctx.setLineDash([]); ctx.lineCap = 'butt';
+
+    // teeth: meshed behind the slider, splayed along each lip ahead of it
+    const drawRow = (xsArr, spr, sign) => {
+      for (let i = 0; i < xsArr.length; i++) {
+        const x = xsArr[i];
+        if (x <= xm) {
+          ctx.setTransform(dpr, 0, 0, dpr, dpr * x, dpr * (cy + sign * BQ));
+        } else {
+          const gg = gap(x), a = Math.atan(dgap(x)) * sign, c = Math.cos(a) * dpr, sn2 = Math.sin(a) * dpr;
+          ctx.setTransform(c, sn2, -sn2, c, dpr * x, dpr * (cy + sign * (BQ + gg)));
+        }
+        ctx.drawImage(spr, -spr._ox, -spr._oy, spr._w, spr._h);
+      }
+    };
+    drawRow(topX, sprTop, -1); drawRow(botX, sprBot, 1);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // a line of light runs down the chain when it locks
+    if (glint >= 0) {
+      const gx = x0 + (x1 - x0) * (glint * 1.3 - 0.15), gw = 170 * s;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [arr, spr, sign] of [[topX, sprTop, -1], [botX, sprBot, 1]]) for (let i = 0; i < arr.length; i++) {
+        const d = Math.abs(arr[i] - gx) / gw;
+        if (d >= 1 || arr[i] > xm) continue;
+        ctx.globalAlpha = 0.75 * (1 - d) * (1 - d);
+        ctx.drawImage(spr, arr[i] - spr._ox, cy + sign * BQ - spr._oy, spr._w, spr._h);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // end stops
+    for (const ex of [x0 - 1.5 * k, x1 + 1.5 * k]) {
+      const hh = BQ + 3.5 * k, ww = 9.5 * k;
+      const mg = ctx.createLinearGradient(0, cy - hh, 0, cy + hh);
+      mg.addColorStop(0, '#fffdf7'); mg.addColorStop(0.3, '#d8d3cb'); mg.addColorStop(0.75, '#7d7873'); mg.addColorStop(1, '#a8846f');
+      ctx.save();
+      ctx.shadowColor = 'rgba(60,6,0,.5)'; ctx.shadowBlur = 4 * dpr * k; ctx.shadowOffsetY = 2.5 * dpr * k;
+      ctx.fillStyle = mg; ctx.beginPath(); rr(ctx, ex - ww / 2, cy - hh, ww, hh * 2, 2.6 * k); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(46,34,28,.5)'; ctx.lineWidth = 0.8; ctx.beginPath(); rr(ctx, ex - ww / 2, cy - hh, ww, hh * 2, 2.6 * k); ctx.stroke();
+    }
+
+    // slider body
+    const S = sprBody._s;
+    ctx.drawImage(sprBody, xs - S / 2, cy - S / 2, S, S);
+
+    // pull tab swinging from the bridge
+    const px = xs - 2 * k, sw = Math.sin(th);
+    ctx.save();
+    ctx.translate(px, cy); ctx.rotate(-th); ctx.scale(k, k);
+    const hl = clamp(0.36 + 0.3 * sw + 0.12 * Math.sin(om * 0.2), 0.08, 0.92);
+    const mg = ctx.createLinearGradient(-13, 0, 13, 0);
+    mg.addColorStop(0, '#7f7a75'); mg.addColorStop(Math.max(0.02, hl - 0.2), '#bcb7b0');
+    mg.addColorStop(hl, '#fffdf8'); mg.addColorStop(Math.min(0.98, hl + 0.26), '#aaa59e'); mg.addColorStop(1, '#67625e');
+    ctx.fillStyle = mg;
+    for (const part of [0, 1]) {
+      ctx.shadowColor = 'rgba(64,6,0,.46)'; ctx.shadowBlur = 8 * dpr * k;
+      ctx.shadowOffsetX = (3 + sw * 3) * dpr * k; ctx.shadowOffsetY = 7 * dpr * k;
+      pullPath(part); ctx.fill('evenodd');
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = 'rgba(46,34,28,.6)'; ctx.lineWidth = 0.9; ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-8.8, 19); ctx.lineTo(-11.2, 38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, 20); ctx.lineTo(5, 20); ctx.moveTo(-5.4, 23.5); ctx.lineTo(5.4, 23.5); ctx.stroke();
+    ctx.restore(); ctx.lineCap = 'butt';
+
+    ctx.drawImage(sprBridge, xs - 2 * k - sprBridge._w / 2, cy - sprBridge._h / 2, sprBridge._w, sprBridge._h);
+
+    thumb.style.transform = `translate(${(xs - 36 * k).toFixed(1)}px,${(cy - 30 * k).toFixed(1)}px)`;
+  }
+
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
+    step(dt);
+    const moving = v !== 0 || p !== target || th !== 0 || om !== 0 || glint >= 0 || (reveal > 0 && reveal < 1);
+    if (moving || dirty || (!RM.matches && p < 0.99)) { draw(t); dirty = false; }
+    const pv = Math.round(p * 100);
+    if (pv !== lastNow) { lastNow = pv; sync(); }
+  }
+  function play() { if (paused || raf) return; last = performance.now(); raf = requestAnimationFrame(frame); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; }
+
+  // ---------- input ----------
+  const touched = () => { lastInput = performance.now(); };
+  const localX = e => e.clientX - stage.getBoundingClientRect().left;
+  const toP = x => clamp((x - xsMin) / (xsMax - xsMin), 0, 1);
+
+  stage.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const x = localX(e), xs = xsMin + p * (xsMax - xsMin);
+    drag = { id: e.pointerId, off: Math.abs(x - xs) < 40 * k + 12 ? x - xs : 0 };
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    mode = 'drag'; target = toP(x - drag.off); stage.classList.add('held'); touched();
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    target = toP(localX(e) - drag.off); touched();
+  });
+  const release = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null; stage.classList.remove('held');
+    mode = 'free'; target = p >= 0.92 ? 1 : 0; touched();
+  };
+  stage.addEventListener('pointerup', release);
+  stage.addEventListener('pointercancel', release);
+  stage.addEventListener('lostpointercapture', release);
+
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || drag) return;
+    const base = mode === 'key' ? target : p;
+    let t = null, w = 16;
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowUp': t = base + 0.1; break;
+      case 'ArrowLeft': case 'ArrowDown': t = base - 0.1; break;
+      case 'Home': t = 0; w = 8; break;
+      case 'End': t = 1; w = 8; break;
+      case 'Enter': case ' ': case 'Spacebar': t = (locked || base >= 0.985) ? 0 : 1; w = 7; break;
+      default: return;
+    }
+    e.preventDefault();
+    if (e.repeat && w < 16) return;
+    mode = 'key'; keyW = w; target = clamp(t, 0, 1); touched();
+  });
+
+  addEventListener('message', e => {
+    if (e.data === 'lab:pause') { paused = true; stop(); }
+    else if (e.data === 'lab:play') { paused = false; play(); }
+  });
+  let rz = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); });
+  RM.addEventListener && RM.addEventListener('change', () => { if (RM.matches && mode === 'demo') { mode = 'free'; target = p >= 0.92 ? 1 : 0; } dirty = true; });
+
+  layout();
+  if (RM.matches) { mode = 'free'; target = 0; }
+  if (document.fonts && document.fonts.load) {
+    Promise.all([document.fonts.load('64px "Mr Dafoe"'), document.fonts.load('600 26px Archivo')])
+      .then(() => { buildEmb(); dirty = true; }).catch(() => {});
+  }
+  play();
+})();
+</script>
+</body>
+</html>

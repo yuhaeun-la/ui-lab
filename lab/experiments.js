@@ -6,6 +6,12 @@ window.LAB=[
  how:'Position follows the pointer every frame. The outline is re-cut on a slower clock, and a thin line stays where each card stood at the last cut.',
  fix:'At 60 the edges turn to jelly, maybe too soft.',
  ref:{title:'Low-FPS Drag Carousel',by:'Eduard Bodak',url:'https://x.com/eduardbodak/status/2130970294743445794',via:'https://recent.design/i/1ilbdh7-low-fps-drag-carousel'}},
+{no:2,key:'zip',title:'Zip to confirm',sub:'Slide to confirm, as a zipper',date:'2026-12-23',bg:'#e04a24',band:120,
+ what:'A pocket zipper you pull shut to confirm.',
+ why:'You know what the handle will do before you read the label.',
+ how:'Every tooth is drawn on its own and meshes behind the slider, while the cloth gapes open ahead of it. The pull tab is a pendulum, so it trails when you drag and swings when you stop.',
+ fix:'The stitched "Confirmed" sits above the strip, so you only see it with the drawer open.',
+ ref:{title:'Swipe Button Interactions',by:'Adi.',url:'https://x.com/RaotoleAditya/status/2132816431041626446',via:'https://recent.design/i/vtyp8xl-swipe-button-interactions'}},
 {no:1,key:'liquid-glass',title:'Liquid glass',sub:'Push-open welcome screen',date:'2026-12-22',
  lead:['Push the glass orb up and it becomes a button.','Same gesture, five different things inside.'],
  screens:[
