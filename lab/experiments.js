@@ -1,5 +1,11 @@
 /* 실험 목록. 서랍 하나가 항목 하나다. 번호(no)가 큰 것이 위에 나온다. 넣는 규칙은 LAB.md 를 따른다 */
 window.LAB=[
+{no:4,key:'fps',title:'12 fps',sub:'Smooth motion, choppy shapes',date:'2026-12-23',bg:'#070707',band:120,
+ what:'Cut-paper posters you can drag. The cards glide at 60, the scissors only cut at 12.',
+ why:'Low frame rate usually reads as a bug. Kept to the outline only, it reads as handmade.',
+ how:'Position follows the pointer every frame. The outline is re-cut on a slower clock, and a thin line stays where each card stood at the last cut.',
+ fix:'At 60 the edges turn to jelly, maybe too soft.',
+ ref:{title:'Low-FPS Drag Carousel',by:'Eduard Bodak',url:'https://x.com/eduardbodak/status/2130970294743445794',via:'https://recent.design/i/1ilbdh7-low-fps-drag-carousel'}},
 {no:1,key:'liquid-glass',title:'Liquid glass',sub:'Push-open welcome screen',date:'2026-12-22',
  lead:['Push the glass orb up and it becomes a button.','Same gesture, five different things inside.'],
  screens:[

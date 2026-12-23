@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>12 fps</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@700&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#070707;overflow:hidden}
+  #stage{position:fixed;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;outline:none}
+  #stage.drag{cursor:grabbing}
+  #stage:focus-visible{outline:2px solid #f1ecdd;outline-offset:-5px}
+  canvas{display:block;width:100%;height:100%}
+  #rate{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;
+    mix-blend-mode:difference;font:700 17px/1 "JetBrains Mono",ui-monospace,Menlo,monospace;color:#9a9a9a;white-space:nowrap}
+  #rate button{all:unset;box-sizing:border-box;width:48px;height:40px;line-height:40px;text-align:center;cursor:pointer;
+    touch-action:none;-webkit-tap-highlight-color:transparent;color:#9a9a9a}
+  #rate button[aria-checked="true"]{color:#fff}
+  #rate button:hover{color:#fff}
+  #rate button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+  #rate span{margin-left:8px;padding-right:4px}
+</style>
+</head>
+<body>
+<div id="stage" tabindex="0" role="group" aria-label="Cut paper cards"><canvas id="c"></canvas></div>
+<div id="rate" role="radiogroup" aria-label="Redraw rate">
+  <button role="radio" aria-checked="false">4</button>
+  <button role="radio" aria-checked="false">8</button>
+  <button role="radio" aria-checked="true">12</button>
+  <button role="radio" aria-checked="false">24</button>
+  <button role="radio" aria-checked="false">60</button>
+  <span>fps</span>
+</div>
+<script>
+(() => {
+'use strict';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = document.getElementById('stage');
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d', { alpha: false });
+const rateEl = document.getElementById('rate');
+const btns = [...rateEl.querySelectorAll('button')];
+const RATES = [4, 8, 12, 24, 60];
+
+const BG = '#070707', INK = '#0b0b0b', CREAM = '#F1ECDD', RED = '#FF3B21';
+const NUM = 'Anton,Impact,"Arial Narrow",sans-serif';
+const WIDE = 'Unbounded,"Arial Black",sans-serif';
+const MONO = '"JetBrains Mono",ui-monospace,Menlo,monospace';
+const BX = 130, BY = 22;               // poster bleed, so a stretched cut still has print under it
+
+/* ---------- small tools ---------- */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const mod = (a, n) => ((a % n) + n) % n;
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const wob = a => Math.sin(a) * 0.62 + Math.sin(a * 2.31 + 1.3) * 0.38;
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = v => Math.round(v * k); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`; }
+
+// draw text so that its ink box fills bw x bh around (cx,cy); mx limits how far the type may be stretched
+function fit(c, s, weight, fam, bw, bh, cx, cy, rot, mx) {
+  c.save();
+  c.font = `${weight} 200px ${fam}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  const m = c.measureText(s);
+  const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  let sx = bw / w, sy = bh / h; mx = mx || 1.45;
+  if (sx / sy > mx) sx = sy * mx; if (sy / sx > mx) sy = sx * mx;
+  c.translate(cx, cy); c.rotate(rot || 0); c.scale(sx, sy);
+  c.fillText(s, -w / 2 + m.actualBoundingBoxLeft, h / 2 - m.actualBoundingBoxDescent);
+  c.restore();
+}
+function mono(c, s, x, y, align) { c.font = `700 19px ${MONO}`; c.textAlign = align || 'left'; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); }
+function ease(x) { let lo = 0, hi = 1; for (let k = 0; k < 22; k++) { const t = (lo + hi) / 2; const bx = 3 * (1 - t) * (1 - t) * t * 0.7 + 3 * (1 - t) * t * t * 0.3 + t * t * t; if (bx < x) lo = t; else hi = t; } const t = (lo + hi) / 2; return 3 * (1 - t) * t * t + t * t * t; }
+
+/* ---------- the posters (all drawn here) ---------- */
+const P = [
+  { w: 216, h: 304, col: '#F3F01C', draw(c, w, h) {            // 12 — on twos
+    c.fillStyle = INK;
+    fit(c, '12', 400, NUM, w - 20, 218, w / 2, 152, 0, 1.6);
+    mono(c, 'ON TWOS', 12, 29);
+    c.fillRect(w - 26, 14, 14, 14);
+    for (let i = 0; i < 12; i++) { const x = 12 + Math.floor(i / 2) * 33 + (i % 2) * 12; c.fillRect(x, 275, 8, 17); }
+  } },
+  { w: 180, h: 264, col: '#FF3B21', draw(c, w, h) {            // HOLD — the x-sheet line
+    c.fillStyle = INK;
+    fit(c, 'HOLD', 400, NUM, 236, 116, 72, h / 2, -Math.PI / 2, 1.5);
+    c.fillRect(148, 14, 20, 20);
+    c.fillRect(156.5, 44, 3, 196); c.fillRect(148, 240, 20, 3);
+  } },
+  { w: 204, h: 290, col: '#2B49FF', draw(c, w, h) {            // BOIL — the same line, drawn again and again
+    c.strokeStyle = CREAM; c.fillStyle = CREAM; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
+    const r = rng(7);
+    for (let j = 0; j < 11; j++) {
+      if (j > 3 && j < 7) continue;
+      const y0 = 22 + j * 24.6, p1 = r() * 6, p2 = r() * 6, a2 = 1 + r() * 2.2;
+      c.beginPath();
+      for (let x = -BX; x <= w + BX; x += 3) { const y = y0 + 5.5 * Math.sin(x * 0.068 + p1 * 0.25) + a2 * Math.sin(x * 0.19 + p2); x === -BX ? c.moveTo(x, y) : c.lineTo(x, y); }
+      c.stroke();
+    }
+    fit(c, 'BOIL', 800, WIDE, 178, 46, w / 2, 145, 0, 1.3);
+  } },
+  { w: 190, h: 250, col: '#2DF07B', draw(c, w, h) {            // 24 — on ones
+    c.fillStyle = INK;
+    fit(c, '24', 400, NUM, 166, 170, w / 2, 102, 0, 1.6);
+    c.fillRect(18, 200, w - 36, 30);
+    c.fillStyle = this.col; mono(c, 'ON ONES', 28, 222);
+    c.fillRect(w - 40, 209, 12, 12);
+  } },
+  { w: 236, h: 280, col: '#FF78D2', draw(c, w, h) {            // SMEAR
+    c.fillStyle = INK;
+    const rr = [31, 26, 21, 16, 11, 7, 4], xx = [192, 150, 115, 86, 63, 45, 32];
+    rr.forEach((q, i) => { c.beginPath(); c.arc(xx[i], 62, q, 0, 7); c.fill(); });
+    fit(c, 'SMEAR', 800, WIDE, 212, 48, w / 2, 144, 0, 1.3);
+    c.save(); c.font = `800 78px ${WIDE}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';   // the same word pulled long, running off the sheet
+    c.translate(10, 259); c.scale(1.9, 1); c.fillText('SMEAR', 0, 0); c.restore();
+  } },
+  { w: 176, h: 300, col: CREAM, draw(c, w, h) {                // 08 — on threes
+    c.fillStyle = INK;
+    fit(c, '08', 400, NUM, 232, 144, w / 2, 134, Math.PI / 2, 1.5);
+    mono(c, 'ON THREES', 42, 283);
+    c.fillStyle = RED; c.beginPath(); c.arc(23, 276, 10, 0, 7); c.fill();
+  } },
+  { w: 212, h: 270, col: '#FF8A1F', draw(c, w, h) {            // CUT
+    c.fillStyle = INK; c.strokeStyle = INK;
+    c.save();                                                   // the offcut side is hatched, not solid, so the paper edge still reads on black
+    c.beginPath(); c.moveTo(-BX, h + BY); c.lineTo(w + BX, 112); c.lineTo(w + BX, h + BY); c.closePath(); c.clip();
+    for (let y = 100; y < h + BY; y += 13) c.fillRect(-BX, y, w + BX * 2, 7.5);
+    c.restore();
+    c.lineWidth = 3; c.setLineDash([13, 9]); c.beginPath(); c.moveTo(-BX, h + BY - 20); c.lineTo(w + BX, 92); c.stroke(); c.setLineDash([]);
+    fit(c, 'CUT', 800, WIDE, 176, 60, 100, 74, 0, 1.3);
+    mono(c, 'SNIP', 14, 134);
+  } },
+  { w: 186, h: 296, col: '#A56BFF', draw(c, w, h) {            // EASE — curve and spacing chart
+    c.fillStyle = INK; c.strokeStyle = INK;
+    const x0 = 18, y0 = 18, q = 150;
+    c.lineWidth = 2.5; c.strokeRect(x0, y0, q, q);
+    c.lineWidth = 9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x0, y0 + q); c.bezierCurveTo(x0 + q * 0.7, y0 + q, x0 + q * 0.3, y0, x0 + q, y0); c.stroke();
+    for (let i = 0; i <= 10; i++) c.fillRect(x0 + ease(i / 10) * q - 1.5, 180, 3, 22);
+    fit(c, 'EASE', 400, NUM, 150, 68, w / 2, 250, 0, 1.5);
+  } },
+  { w: 200, h: 260, col: '#1FD6FF', draw(c, w, h) {            // 60 — a dial
+    c.fillStyle = INK; c.strokeStyle = INK;
+    const cx = w / 2, cy = 124;
+    c.beginPath(); c.arc(cx, cy, 78, 0, 7); c.fill();
+    c.lineWidth = 3;
+    for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r0 = 87, r1 = i % 5 ? 97 : 106; c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.stroke(); }
+    mono(c, '1/60 s', 12, h - 12);
+    c.fillStyle = this.col; fit(c, '60', 400, NUM, 104, 84, cx, cy, 0, 1.4);
+  } },
+];
+const N = P.length;
+
+/* ---------- layout (nominal units; screen = nominal * S) ---------- */
+const GAP = 10, C = [];
+let L = 0;
+{ let x = 0; P.forEach((p, i) => { if (i) x += P[i - 1].w / 2 + GAP + p.w / 2; C[i] = x; }); L = x + P[N - 1].w / 2 + GAP + P[0].w / 2; }
+const centerOf = g => C[mod(g, N)] + Math.floor(g / N) * L;
+function nearestG(x) { const n = Math.floor(x / L); let best = 0, bd = 1e12; for (let g = (n - 1) * N; g < (n + 2) * N; g++) { const d = Math.abs(centerOf(g) - x); if (d < bd) { bd = d; best = g; } } return best; }
+
+// every card gets its own hand: where the scissors turned, which way it leans
+P.forEach((p, i) => {
+  const r = rng(101 + i * 37), hw = p.w / 2, hh = p.h / 2, pts = [];
+  const cor = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]], nInt = [3, 4, 3, 4];
+  for (let e = 0; e < 4; e++) {
+    const a = cor[e], b = cor[(e + 1) % 4], pv = cor[(e + 3) % 4];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+    const lp = Math.hypot(a[0] - pv[0], a[1] - pv[1]), px = (a[0] - pv[0]) / lp, py = (a[1] - pv[1]) / lp;
+    if (r() < 0.55) { const m = 9 + r() * 17, n = 9 + r() * 17; pts.push({ x: a[0] - px * m, y: a[1] - py * m }, { x: a[0] + dx * n, y: a[1] + dy * n }); }   // a corner snipped off
+    else pts.push({ x: a[0] + (r() - 0.5) * 7, y: a[1] + (r() - 0.5) * 7 });
+    for (let k = 1; k <= nInt[e]; k++) {
+      const f = (k + (r() - 0.5) * 0.7) / (nInt[e] + 1), o = (r() - 0.64) * 21, t = (r() - 0.5) * 6;     // scissors wander, mostly inward
+      pts.push({ x: a[0] + dx * (len * f + t) + dy * o, y: a[1] + dy * (len * f + t) - dx * o });
+    }
+  }
+  pts.forEach(q => { q.ph = r() * 60; q.r = r(); });
+  p.pts = pts; p.lean = r() < 0.5 ? -1 : 1; p.tilt = (r() < 0.5 ? -1 : 1) * (0.022 + r() * 0.04);
+  p.dark = shade(p.col, 0.52); p.path = null;
+});
+
+/* ---------- state ---------- */
+let W = 0, H = 0, D = 1, S = 1, cy = 0, posterR = 0;
+let pos = C[0], prevPos = pos, vel = 0, target = pos, mode = 'drift';
+let sv = 0;                    // smoothed scroll speed, what the scissors feel
+let springK = 95, springC = 16;
+let rateIdx = 2, fps = 12, tickAcc = 1, bt = 0, posTick = pos;
+let last = 0, raf = 0, running = true, lastInput = -1e9;
+const demo = { on: !reduced, t: 0, nextFlick: 0.7, nextRate: 3.6, k: 0, r: 0, hold: 0 };
+const FLICKS = [2, 1, -1, 3, 1, -2, 2, 1], DEMO_RATES = [0, 3, 1, 4, 2];
+const chip = { x: 0, v: 0, tx: 0, y: 0, w: 44, h: 32, path: null, pts: [] };
+{ const r = rng(5); const b = [[-1, -1], [-0.3, -1], [0.4, -1], [1, -1], [1, 0.1], [1, 1], [0.3, 1], [-0.4, 1], [-1, 1], [-1, -0.1]]; chip.pts = b.map(q => ({ x: q[0], y: q[1], ph: r() * 60, r: r() })); }
+let btnX = [];
+
+/* ---------- build ---------- */
+let grain = null;
+function makeGrain() { const g = document.createElement('canvas'); g.width = g.height = 128; const c = g.getContext('2d'), im = c.createImageData(128, 128), r = rng(99); for (let i = 0; i < im.data.length; i += 4) { const v = 214 + r() * 41; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; } c.putImageData(im, 0, 0); return g; }
+function buildPosters() {
+  posterR = D * S; grain = grain || makeGrain();
+  P.forEach(p => {
+    const k = p.img || (p.img = document.createElement('canvas'));
+    k.width = Math.ceil((p.w + BX * 2) * posterR); k.height = Math.ceil((p.h + BY * 2) * posterR);
+    const c = k.getContext('2d');
+    c.setTransform(posterR, 0, 0, posterR, BX * posterR, BY * posterR);
+    c.fillStyle = p.col; c.fillRect(-BX, -BY, p.w + BX * 2, p.h + BY * 2);
+    c.save(); p.draw(c, p.w, p.h); c.restore();
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = c.createPattern(grain, 'repeat'); c.fillRect(0, 0, k.width, k.height); c.globalCompositeOperation = 'source-over';
+  });
+}
+function measureButtons() {
+  const sr = stage.getBoundingClientRect();
+  btnX = btns.map(b => { const r = b.getBoundingClientRect(); chip.y = r.top + r.height / 2 - sr.top; chip.w = r.width - 6; return r.left + r.width / 2 - sr.left; });
+  chip.tx = btnX[rateIdx]; if (!chip.x) chip.x = chip.tx;
+}
+function resize() {
+  W = stage.clientWidth || innerWidth; H = stage.clientHeight || innerHeight;
+  D = Math.min(2, window.devicePixelRatio || 1);
+  S = clamp(H / 460, 0.45, 1.8) * (W < 430 ? 1.0 : 1.08);
+  cy = H / 2 - 13 * S;
+  cv.width = Math.round(W * D); cv.height = Math.round(H * D);
+  if (Math.abs(posterR - D * S) > 0.01) buildPosters();
+  measureButtons(); recut(); if (!running) render();
+}
+
+/* ---------- the low frame rate part: cutting the outlines ---------- */
+function recut() {
+  const s = clamp(-sv / 1500, -1.25, 1.25), as = Math.abs(s), amp = 3 + 7 * Math.min(1, as);
+  for (const p of P) {
+    const hw = p.w / 2, hh = p.h / 2, path = new Path2D();
+    for (let i = 0; i < p.pts.length; i++) {
+      const q = p.pts[i], u = q.y / hh;
+      let x = q.x + amp * wob(bt * 6.4 + q.ph), y = q.y + amp * wob(bt * 5.8 + q.ph * 1.7 + 4);
+      x += -s * 58 * u * u + s * p.lean * 14 * u;                      // the middle leads, top and bottom lag
+      const trail = clamp(-q.x * Math.sign(s) / hw, 0, 1);
+      x -= s * (44 + 52 * q.r) * trail; x += s * 9 * (1 - trail);     // the trailing side is pulled long
+      y *= 1 - 0.06 * as - 0.17 * as * trail * (0.5 + q.r);
+      i ? path.lineTo(x, y) : path.moveTo(x, y);
+    }
+    path.closePath(); p.path = path;
+  }
+  // the selector chip is cut by the same scissors
+  const cs = clamp(chip.v / 900, -1, 1), hw = chip.w / 2, hh = chip.h / 2, path = new Path2D();
+  chip.pts.forEach((q, i) => {
+    let x = q.x * hw + 1.6 * wob(bt * 6.4 + q.ph), y = q.y * hh + 1.6 * wob(bt * 5.8 + q.ph * 1.7);
+    x += -cs * 9 * q.y * q.y; if (q.x * cs < 0) x -= cs * (8 + 8 * q.r);
+    i ? path.lineTo(x, y) : path.moveTo(x, y);
+  });
+  path.closePath(); chip.path = path;
+  posTick = pos;
+}
+
+/* ---------- motion ---------- */
+function place(g, at) {
+  const i = mod(g, N), dx = centerOf(g) - at;
+  let f = clamp(1 - Math.abs(dx) / 210, 0, 1); f = f * f * (3 - 2 * f);
+  return { i, dx, x: W / 2 + dx * S, sc: S * (0.84 + 0.16 * f), rot: P[i].tilt * (1 - f) };
+}
+function springTo(x, user) { target = x; mode = 'spring'; if (user) { springK = 95; springC = 16; } else { springK = 34; springC = 9.4; } }
+function touched() { lastInput = performance.now(); demo.on = false; }
+function setRate(i, user) {
+  i = clamp(i, 0, RATES.length - 1); if (i === rateIdx && user) return;
+  rateIdx = i; fps = RATES[i]; tickAcc = 1;
+  btns.forEach((b, k) => b.setAttribute('aria-checked', k === i ? 'true' : 'false'));
+  chip.tx = btnX[i];
+  if (user && !reduced && mode !== 'drag') {             // a small shove, so the new rate shows at once
+    const base = mode === 'spring' ? target : centerOf(nearestG(pos));
+    vel += (i % 2 ? 1 : -1) * 520; springTo(base, true);
+  }
+}
+function step(dir) { const base = mode === 'spring' ? target : pos; springTo(centerOf(nearestG(base) + dir), true); }
+
+function update(dt, now) {
+  if (!demo.on && !reduced && mode !== 'drag' && now - lastInput > 2500) {
+    demo.on = true; if (mode !== 'spring') mode = 'drift';
+    demo.nextFlick = demo.t + 1.6; demo.nextRate = demo.t + 4.4;
+  }
+  if (demo.on) {
+    demo.t += dt;
+    if (demo.t >= demo.nextFlick && mode !== 'spring') {
+      const n = FLICKS[demo.k++ % FLICKS.length];
+      springTo(centerOf(nearestG(pos) + n), false); vel += Math.sign(n) * 620;
+      demo.nextFlick = demo.t + 2.5 + (demo.k % 3) * 0.45;
+    }
+    if (demo.t >= demo.nextRate) { setRate(DEMO_RATES[demo.r++ % DEMO_RATES.length], false); demo.nextRate = demo.t + 4.1; }
+  }
+  if (mode === 'spring') {
+    const n = 3, h = dt / n;
+    for (let k = 0; k < n; k++) { vel += (-springK * (pos - target) - springC * vel) * h; pos += vel * h; }
+    if (Math.abs(pos - target) < 0.3 && Math.abs(vel) < 4) { pos = target; vel = 0; mode = demo.on ? 'rest' : 'idle'; demo.hold = 0.5; }
+  } else if (mode === 'drift') {
+    vel += (44 - vel) * Math.min(1, dt * 2.2); pos += vel * dt;
+  } else if (mode === 'rest') {
+    demo.hold -= dt; if (demo.hold <= 0) mode = demo.on ? 'drift' : 'idle';
+  } else if (mode === 'idle') { vel = 0; }
+
+  const inst = dt > 0 ? (pos - prevPos) / dt : 0; prevPos = pos;
+  sv += (inst - sv) * 0.45;
+
+  chip.v += (-320 * (chip.x - chip.tx) - 27 * chip.v) * dt; chip.x += chip.v * dt;
+
+  const moving = Math.abs(sv) > 3 || Math.abs(chip.v) > 3 || mode === 'drag';
+  if (!reduced || moving) bt += dt;
+  tickAcc += dt; const iv = 1 / fps;
+  if (fps >= 60 || tickAcc >= iv) { tickAcc = fps >= 60 ? 0 : (tickAcc >= iv * 2 ? 0 : tickAcc - iv); recut(); }
+}
+
+/* ---------- drawing (every frame) ---------- */
+const vis = [];
+function render() {
+  ctx.setTransform(D, 0, 0, D, 0, 0);
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+
+  // cutting mat: registration crosses that pan with the cards
+  const G = 92 * S, ox = mod(W / 2 - pos * S, G), oy = mod(cy, G);
+  ctx.beginPath();
+  for (let x = ox - G; x < W + G; x += G) for (let y = oy - G; y < H + G; y += G) { ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); }
+  ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1; ctx.stroke();
+
+  vis.length = 0;
+  const g0 = nearestG(pos), reach = W / 2 / S + 260;
+  for (let g = g0 - N; g <= g0 + N; g++) { const d = centerOf(g) - pos; if (Math.abs(d) < reach || Math.abs(centerOf(g) - posTick) < reach) vis.push(g); }
+  vis.sort((a, b) => Math.abs(centerOf(b) - pos) - Math.abs(centerOf(a) - pos));
+
+  // where each card stood when its outline was last cut
+  if (Math.abs(pos - posTick) > 0.6) {
+    ctx.lineJoin = 'miter';
+    for (const g of vis) {
+      const pl = place(g, posTick), p = P[pl.i];
+      ctx.save(); ctx.translate(pl.x, cy); ctx.rotate(pl.rot); ctx.scale(pl.sc, pl.sc);
+      ctx.strokeStyle = p.col; ctx.lineWidth = 2 / pl.sc; ctx.stroke(p.path); ctx.restore();
+    }
+  }
+  for (const g of vis) {
+    const pl = place(g, pos), p = P[pl.i];
+    ctx.save(); ctx.translate(pl.x, cy); ctx.rotate(pl.rot); ctx.scale(pl.sc, pl.sc);
+    ctx.translate(2.6, 3.6); ctx.fillStyle = p.dark; ctx.fill(p.path); ctx.translate(-2.6, -3.6);
+    ctx.fillStyle = p.col; ctx.fill(p.path);
+    ctx.clip(p.path);
+    ctx.drawImage(p.img, -p.w / 2 - BX, -p.h / 2 - BY, p.w + BX * 2, p.h + BY * 2);
+    ctx.restore();
+  }
+  if (chip.path) {
+    ctx.save(); ctx.translate(chip.x, chip.y);
+    ctx.translate(1.6, 2.2); ctx.fillStyle = '#8b8778'; ctx.fill(chip.path); ctx.translate(-1.6, -2.2);
+    ctx.fillStyle = CREAM; ctx.fill(chip.path); ctx.restore();
+  }
+}
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  update(dt, now); render();
+}
+function play() { if (running && raf) return; running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
+function pause() { running = false; cancelAnimationFrame(raf); raf = 0; }
+
+/* ---------- input ---------- */
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  touched(); stage.setPointerCapture(e.pointerId); stage.classList.add('drag');
+  drag = { id: e.pointerId, x0: e.clientX, p0: pos, moved: 0, s: [{ t: e.timeStamp, x: e.clientX }] };
+  mode = 'drag'; vel = 0;
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  touched();
+  pos = drag.p0 - (e.clientX - drag.x0) / S;
+  drag.moved = Math.max(drag.moved, Math.abs(e.clientX - drag.x0));
+  drag.s.push({ t: e.timeStamp, x: e.clientX }); while (drag.s.length > 2 && e.timeStamp - drag.s[0].t > 90) drag.s.shift();
+});
+function release(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  touched(); stage.classList.remove('drag');
+  const a = drag.s[0], b = drag.s[drag.s.length - 1], dtm = (b.t - a.t) / 1000;
+  const stale = e.timeStamp - b.t > 80;
+  vel = dtm > 0.008 && !stale ? clamp(-(b.x - a.x) / dtm / S, -6500, 6500) : 0;
+  if (drag.moved < 6 && e.type === 'pointerup') springTo(centerOf(nearestG(pos + (e.clientX - W / 2) / S)), true);
+  else springTo(centerOf(nearestG(pos + vel * 0.27)), true);
+  drag = null;
+}
+stage.addEventListener('pointerup', release);
+stage.addEventListener('pointercancel', release);
+let wheelT = 0;
+stage.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || drag) return;
+  e.preventDefault(); touched(); mode = 'idle'; vel = 0; pos += e.deltaX / S;
+  clearTimeout(wheelT); wheelT = setTimeout(() => { if (mode === 'idle') springTo(centerOf(nearestG(pos)), true); }, 140);
+}, { passive: false });
+
+btns.forEach((b, i) => b.addEventListener('click', () => { touched(); setRate(i, true); }));
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key, onBtn = e.target && e.target.closest && e.target.closest('#rate');
+  if (k === 'ArrowLeft') { touched(); step(-1); }
+  else if (k === 'ArrowRight') { touched(); step(1); }
+  else if (k === 'ArrowUp') { touched(); setRate(rateIdx + 1, true); }
+  else if (k === 'ArrowDown') { touched(); setRate(rateIdx - 1, true); }
+  else if (k >= '1' && k <= '5') { touched(); setRate(+k - 1, true); return; }
+  else if ((k === 'Enter' || k === ' ') && !onBtn) { touched(); step(e.shiftKey ? -1 : 1); }
+  else return;
+  e.preventDefault();
+});
+addEventListener('message', e => { if (e.data === 'lab:pause') pause(); else if (e.data === 'lab:play') play(); });
+addEventListener('resize', resize);
+
+/* ---------- go ---------- */
+resize();
+if (reduced) mode = 'idle';
+if (document.fonts && document.fonts.load) {
+  Promise.all([document.fonts.load(`400 80px Anton`, '0128HOLDEAS'), document.fonts.load(`800 40px Unbounded`, 'BOILSMEARCUT'), document.fonts.load(`700 19px "JetBrains Mono"`, 'ON TWOS')])
+    .then(() => { buildPosters(); measureButtons(); if (!running) render(); }).catch(() => {});
+}
+last = performance.now(); raf = requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
