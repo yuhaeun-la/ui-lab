@@ -3,7 +3,7 @@ layout: default
 ---
 <article class="experiment">
   <header class="post-head wrap">
-    <p class="eyebrow"><a href="{{ '/' | relative_url }}">UI 실험실</a> · Experiment {% if page.number < 10 %}0{% endif %}{{ page.number }} · {{ page.date | date: "%Y.%m" }}</p>
+    <p class="eyebrow"><a href="{{ '/' | relative_url }}">← 목차</a> · Experiment {% if page.number < 10 %}0{% endif %}{{ page.number }} · {{ page.date | date: "%Y.%m" }}</p>
     <h1 class="display">{{ page.title }}</h1>
     <p class="lede">{{ page.summary }}</p>
     {% if page.hint %}<p class="hint"><span class="hint-dot" aria-hidden="true"></span>{{ page.hint }}</p>{% endif %}

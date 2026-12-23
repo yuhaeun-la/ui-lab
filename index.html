@@ -5,22 +5,39 @@ layout: default
 <section class="hero wrap">
   <p class="eyebrow">UI experiments, kept alive</p>
   <h1 class="hero-title">UI 실험실</h1>
-  <p class="lede">UI를 이것저것 만들어 보고 남기는 블로그입니다. 캡처 대신 실제로 도는 화면을 올려서, 글을 열지 않아도 그 자리에서 만져 볼 수 있습니다.</p>
+  <p class="lede">만들어 본 UI를 서랍에 넣어 둡니다. 서랍을 열면 캡처가 아니라 실제로 도는 화면이 들어 있습니다.</p>
+  <p class="tally"><span>실험 <strong>{{ site.experiments.size }}</strong></span><span>화면 <strong>{{ site.posts.size }}</strong></span><span><time datetime="{{ site.time | date: '%Y-%m-%d' }}">{{ site.time | date: "%Y.%m.%d" }}</time> 갱신</span></p>
 </section>
 
-{% for exp in exps %}
-<section class="entry wrap" aria-labelledby="exp-{{ exp.key }}">
-  <header class="entry-head">
-    <p class="eyebrow">Experiment {% if exp.number < 10 %}0{% endif %}{{ exp.number }} · <time datetime="{{ exp.date | date: '%Y-%m-%d' }}">{{ exp.date | date: "%Y.%m.%d" }}</time></p>
-    <h2 class="entry-title" id="exp-{{ exp.key }}"><a href="{{ exp.url | relative_url }}">{{ exp.title }}</a></h2>
-    <p class="entry-sum">{{ exp.summary }}</p>
-    {% if exp.hint %}<p class="hint"><span class="hint-dot" aria-hidden="true"></span>{{ exp.hint }}</p>{% endif %}
-  </header>
-  {% if forloop.first %}
-    {% include shelf.html exp=exp %}
-  {% else %}
-    {% include shelf.html exp=exp limit=3 %}
-  {% endif %}
-  <p class="entry-more"><a class="more" href="{{ exp.url | relative_url }}">이 실험 자세히 보기<span aria-hidden="true"> →</span></a></p>
+<section class="wrap" aria-label="목차">
+  {% for exp in exps %}
+  {% assign items = site.posts | where: "experiment", exp.key | reverse %}
+  {% assign first_exp = forloop.first %}
+  <div class="bay">
+    <header class="bay-head">
+      <div>
+        <p class="eyebrow">Experiment {% if exp.number < 10 %}0{% endif %}{{ exp.number }} · <time datetime="{{ exp.date | date: '%Y-%m-%d' }}">{{ exp.date | date: "%Y.%m.%d" }}</time></p>
+        <h2 class="bay-title"><a href="{{ exp.url | relative_url }}">{{ exp.title }}</a></h2>
+      </div>
+      <p class="bay-sum">{{ exp.summary }} <a class="more" href="{{ exp.url | relative_url }}">한 번에 모아 보기<span aria-hidden="true"> →</span></a></p>
+    </header>
+    <div class="cabinet">
+      {% if items.size > 0 %}
+        {% for post in items %}
+          {% capture src %}{{ post.demo_src | default: '' }}{% endcapture %}
+          {% if post.demo %}{% capture src %}{{ '/demo/' | relative_url }}?design={{ post.demo }}&amp;embed=1&amp;scheme=dark{% endcapture %}{% endif %}
+          {% assign open = false %}{% if first_exp and forloop.first %}{% assign open = true %}{% endif %}
+          {% include drawer.html no=forloop.index title=post.title summary=post.summary thumb=post.thumb tags=post.tags src=src link=post.url hint=exp.hint open=open %}
+        {% endfor %}
+      {% else %}
+        {% for d in exp.demos %}
+          {% assign src = nil %}
+          {% if d.src %}{% capture src %}{{ d.src | relative_url }}{% endcapture %}{% endif %}
+          {% assign open = false %}{% if first_exp and forloop.first %}{% assign open = true %}{% endif %}
+          {% include drawer.html no=forloop.index title=d.title summary=d.summary thumb=d.thumb tags=d.tags src=src video=d.video image=d.image link=d.link hint=exp.hint open=open %}
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
 </section>
-{% endfor %}
