@@ -121,10 +121,12 @@ half4 main(float2 xy) {
 const tintOf = (drops: boolean) => head(drops) + `
 half4 main(float2 xy) {
   ${shape(drops, 'xy')}
-  if (d > 0.0) return half4(1.0);
+  // 유리 밖은 건드리지 않는다. 흰색으로 채우면, 장면이 비어 있는 가장자리 픽셀이 흰 점으로 드러난다
+  if (d > 0.0) return half4(0.0);
   float core = smoothstep(0.0, 1.0, clamp(-d / R, 0.0, 1.0));
   float3 k = mix(float3(1.0), tint, (0.55 + 0.45 * core) * (1.0 - 0.35 * body));
-  return half4(half3(mix(float3(1.0), k, clamp(-d, 0.0, 1.0))), 1.0);
+  float a = clamp(-d, 0.0, 1.0);
+  return half4(half3(k * a), half(a));
 }
 `;
 
