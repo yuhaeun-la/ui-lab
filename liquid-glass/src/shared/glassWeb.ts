@@ -7,7 +7,8 @@ import { FILL_CORE, FILL_RIM, MAX_DROPS, compile } from './glass';
  *
  * 1. field: "이 픽셀은 얼마나 밀어서 읽을지"를 빨강(가로)과 초록(세로)에 적은 그림.
  *    displacement map 필터가 이 그림대로 장면을 밀어 그린다. 굴절은 여기서 생긴다.
- * 2. tint: 유리를 지난 빛에 곱하는 색. 곱하기(multiply)로 덧그린다.
+ * 2. tint: 유리를 지난 빛에 곱하는 색. 곱하기(modulate)로 덧그린다. multiply 로 하면 장면이 비어 있는
+ *    가장자리 픽셀까지 색이 칠해져 점선처럼 보인다.
  * 3. look: 그림자, 버튼 색, 테두리 빛, 반사광. 보통의 덧그리기다.
  *
  * 모양과 숫자는 glass.ts 와 같게 맞춰 둔다. 한쪽을 바꾸면 다른 쪽도 바꾼다.
@@ -121,12 +122,11 @@ half4 main(float2 xy) {
 const tintOf = (drops: boolean) => head(drops) + `
 half4 main(float2 xy) {
   ${shape(drops, 'xy')}
-  // 유리 밖은 건드리지 않는다. 흰색으로 채우면, 장면이 비어 있는 가장자리 픽셀이 흰 점으로 드러난다
-  if (d > 0.0) return half4(0.0);
+  // 곱하기(modulate)로 덧그리므로 유리 밖은 흰색(곱해도 그대로)을 낸다
+  if (d > 0.0) return half4(1.0);
   float core = smoothstep(0.0, 1.0, clamp(-d / R, 0.0, 1.0));
   float3 k = mix(float3(1.0), tint, (0.55 + 0.45 * core) * (1.0 - 0.35 * body));
-  float a = clamp(-d, 0.0, 1.0);
-  return half4(half3(k * a), half(a));
+  return half4(half3(mix(float3(1.0), k, clamp(-d, 0.0, 1.0))), 1.0);
 }
 `;
 

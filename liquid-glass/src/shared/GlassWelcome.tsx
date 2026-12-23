@@ -315,7 +315,7 @@ export function GlassWelcome({ design, startOpen = false, onStart }: Props) {
           </Group>
           {web && (
             <>
-              <Fill blendMode="multiply">
+              <Fill blendMode="modulate">
                 <Shader source={web.tint} uniforms={glassUniforms} />
               </Fill>
               <Fill>
