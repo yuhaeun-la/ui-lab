@@ -39,5 +39,6 @@ window.LAB=[
  notes:[
   {h:'Glass',p:['A shader re-reads the whole scene behind it, magnifies the middle and pulls the edges inward.']},
   {h:'iOS and web',p:['Built as an iOS app. The web port loses the color fringe on the glass edge, and the inner outline is a bit rougher.']},
-  {h:'Code',p:['<a href="https://github.com/yuhaeun-la/yuhaeun-la.github.io/tree/main/liquid-glass">liquid-glass</a>','Reference <a href="https://github.com/Appllama/liquid-glass-screens">liquid-glass-screens</a>, <a href="https://github.com/Appllama/appllama-skills">appllama-skills</a><br>Built with <a href="https://github.com/wcandillon/react-native-skia">React Native Skia</a>, <a href="https://github.com/software-mansion/react-native-reanimated">Reanimated</a>, <a href="https://github.com/software-mansion/react-native-gesture-handler">Gesture Handler</a>, <a href="https://github.com/expo/expo">Expo</a>']}]}
+  {h:'Reference',p:['After <a href="https://github.com/Appllama/liquid-glass-screens">liquid-glass-screens</a> and <a href="https://github.com/Appllama/appllama-skills">appllama-skills</a> by Appllama.']},
+  {h:'Code',p:['<a href="https://github.com/yuhaeun-la/yuhaeun-la.github.io/tree/main/liquid-glass">liquid-glass</a>','Built with <a href="https://github.com/wcandillon/react-native-skia">React Native Skia</a>, <a href="https://github.com/software-mansion/react-native-reanimated">Reanimated</a>, <a href="https://github.com/software-mansion/react-native-gesture-handler">Gesture Handler</a>, <a href="https://github.com/expo/expo">Expo</a>']}]}
 ];

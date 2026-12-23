@@ -46,6 +46,8 @@ async def site(b, base, w, h, tag):
     n = await p.evaluate('window.LAB.length'); nos = await p.evaluate("[...document.querySelectorAll('.dr .no')].map(e=>+e.textContent)")
     gate(len(nos) == n and nos == sorted(set(nos), reverse=True), f'{tag} 서랍 {len(nos)}개, 번호가 겹치지 않고 큰 것부터 {nos[:6]}')
     await p.screenshot(path=f'/tmp/lab_check_site_{tag}0.png')
+    noref = await p.evaluate("[...document.querySelectorAll('.dr')].filter(d=>![...d.querySelectorAll('.more h3')].some(h=>h.textContent==='Reference'&&h.parentElement.querySelector('a[href^=http]'))).map(d=>d.id)")
+    gate(not noref, f'{tag} 모든 서랍에 Reference 와 원문 주소가 있음 {noref}')
     for k in ([KEY] if KEY else []) + [await p.evaluate("document.querySelector('.dr').id")]:
         d = p.locator(f'#{k}'); gate(await d.count() == 1, f'{tag} 서랍 #{k} 있음')
         if await d.count() != 1: continue
