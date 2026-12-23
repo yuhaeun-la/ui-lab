@@ -1,6 +1,6 @@
 # UI 실험실
 
-UI를 이것저것 만들어 보고 남기는 블로그입니다. 캡처 대신 실제로 도는 화면을 올립니다: <https://yuhaeun-la.github.io/>
+UI 실험을 모아 두는 서랍장입니다. 서랍을 열면 그 자리에서 직접 만져 볼 수 있습니다: <https://yuhaeun-la.github.io/>
 
 ## 올라와 있는 실험
 
@@ -14,14 +14,12 @@ UI를 이것저것 만들어 보고 남기는 블로그입니다. 캡처 대신 
 
 ## 새 실험 올리는 법
 
-실험 하나가 `_experiments` 폴더의 파일 하나입니다. 첫 화면에는 번호가 큰 실험부터 나옵니다.
+실험 하나는 두 곳에 있습니다: 실제로 도는 화면 `demos/<key>/index.html` 과, 서랍 앞판과 메모를 적는 `lab/experiments.js` 의 항목 하나. 규격과 글 규칙, 검사 방법은 [LAB.md](LAB.md)에 있습니다.
 
-1. `_experiments/_template.md`를 복사해 이름을 바꾸고(예: `02-card-flip.md`), 머리의 `key`, `number`, `title`, `date`, `summary`를 채웁니다.
-2. 보여 줄 화면을 넣습니다. 둘 중 하나를 고릅니다.
-   - **화면이 한두 개일 때**: 머리의 `demos`에 바로 적습니다. `src`(끼워 넣을 페이지), `video`(영상), `image`(그림) 가운데 하나를 줍니다.
-   - **화면마다 글을 쓸 때**: `_posts`에 글을 만들고 머리에 `experiment: <key>`를 적습니다. 끼워 넣을 페이지는 `demo_src`에 적습니다.
-3. 브라우저에서 도는 화면은 `demos/<이름>/index.html`처럼 이 저장소 안에 두면 됩니다. HTML과 CSS만으로 만든 화면도 그대로 올릴 수 있습니다.
-4. `main`에 올리면 GitHub Pages가 사이트를 다시 만듭니다.
+```
+python3 tools/recent.py          # recent.design 에서 후보 찾기
+python3 tools/check.py <key>     # 실제 브라우저로 검사
+```
 
 ## 참고한 것
 
@@ -36,9 +34,11 @@ UI를 이것저것 만들어 보고 남기는 블로그입니다. 캡처 대신 
 
 - `liquid-glass/`: 첫 실험의 앱 소스 (Expo, React Native Skia, Reanimated, Gesture Handler)
 - `demo/`: 첫 실험의 앱을 브라우저용으로 내보낸 결과 (글에 끼워 넣는 화면)
-- `_layouts/`, `assets/site.css`: 블로그의 틀과 꾸밈 (서체는 Fraunces와 Pretendard)
-- `_experiments/`: 실험마다 하나씩 있는 글 (첫 화면에 나오는 단위)
-- `_posts/`: 실험에 딸린 화면마다 하나씩 쓴 글
+- `index.html`: 첫 화면(서랍장). 변환 없이 그대로 올라가는 파일입니다
+- `lab/experiments.js`: 서랍 목록과 메모
+- `demos/`: 실험마다 하나씩 있는 실제로 도는 화면
+- `tools/`: 후보 찾기와 검사 도구
+- `_experiments/`, `_posts/`, `_layouts/`: 예전 글 주소(`/sand/` 등)를 첫 화면의 서랍으로 넘겨 주는 데만 씁니다
 - `assets/lab/`: 글에 넣은 캡처와 녹화
 
 앱을 실행하는 방법은 [liquid-glass/README.md](liquid-glass/README.md)에 있습니다.

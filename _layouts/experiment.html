@@ -1,17 +1,8 @@
----
-layout: default
----
-<article class="experiment">
-  <header class="post-head wrap">
-    <p class="eyebrow"><a href="{{ '/' | relative_url }}">← 목차</a> · Experiment {% if page.number < 10 %}0{% endif %}{{ page.number }} · {{ page.date | date: "%Y.%m" }}</p>
-    <h1 class="display">{{ page.title }}</h1>
-    <p class="lede">{{ page.summary }}</p>
-    {% if page.hint %}<p class="hint"><span class="hint-dot" aria-hidden="true"></span>{{ page.hint }}</p>{% endif %}
-  </header>
-  <section class="wrap">
-    {% include shelf.html exp=page %}
-  </section>
-  <div class="experiment-body">
-{{ content }}
-  </div>
-</article>
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>UI 실험실</title>
+<link rel="canonical" href="{{ '/' | absolute_url }}">
+<meta http-equiv="refresh" content="0; url={{ '/' | relative_url }}#{{ page.experiment | default: page.key }}">
+<a href="{{ '/' | relative_url }}#{{ page.experiment | default: page.key }}">UI 실험실</a>
+</html>

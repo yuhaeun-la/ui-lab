@@ -1,0 +1,15 @@
+/* 실험 목록. 서랍 하나가 항목 하나다. 번호(no)가 큰 것이 위에 나온다. 넣는 규칙은 LAB.md 를 따른다 */
+window.LAB=[
+{no:1,key:'liquid-glass',title:'Liquid glass',sub:'Push-open welcome screen',date:'2026-12-22',
+ lead:['Push the glass orb up and it becomes a button.','Same gesture, five different things inside.'],
+ screens:[
+  {name:'Sand',img:'assets/lab/sand/open.jpg',src:'demo/?design=pebbles&embed=1&scheme=light',what:'Pebbles piled in the orb fly out to their spots.',how:'Each pebble has its own spring stiffness, so they move out of step. All 14 come from one sprite sheet. Only position and tilt change.',fix:'Pebbles cross the big type on their way.'},
+  {name:'Type',img:'assets/lab/type/open.jpg',src:'demo/?design=type&embed=1&scheme=light',what:'Letters instead of pebbles. Scattered at first, then they land on the guidelines.',how:'Each glyph is measured for width and height to find its spot. Same springs as Sand. The grid paper is a shader.',fix:'Feels empty around the type and the button.'},
+  {name:'Koi pond',img:'assets/lab/koi/open.jpg',src:'demo/?design=pond&embed=1&scheme=light',what:'Something that never stops moving. Seven koi.',how:'One image, cut into 16 strips along the spine so the body can bend. The tail swings the most.',fix:'Type is harder to read when a koi swims behind it.'},
+  {name:'Jelly',img:'assets/lab/jelly/open.jpg',src:'demo/?design=jelly&embed=1&scheme=light',what:'Soft glass. It keeps wobbling after you let go.',how:'Drag speed stretches width and height in opposite directions. Thicker in the middle, so redder there.',fix:'The fruit looks placed on top of the jelly, not inside it.'},
+  {name:'Dew',img:'assets/lab/dew/open.jpg',src:'demo/?design=greenhouse&embed=1&scheme=light',what:'More than one piece of glass. 14 small drops merge into the orb when they touch.',how:'Orb and drops are computed in one shader and blended together. Each drop shows the background upside down.',fix:'The big orb is hard to notice.'}],
+ notes:[
+  {h:'Glass',p:['A shader re-reads the whole scene behind it, magnifies the middle and pulls the edges inward.']},
+  {h:'iOS and web',p:['Built as an iOS app. The web port loses the color fringe on the glass edge, and the inner outline is a bit rougher.']},
+  {h:'Code',p:['<a href="https://github.com/yuhaeun-la/yuhaeun-la.github.io/tree/main/liquid-glass">liquid-glass</a>','Reference <a href="https://github.com/Appllama/liquid-glass-screens">liquid-glass-screens</a>, <a href="https://github.com/Appllama/appllama-skills">appllama-skills</a><br>Built with <a href="https://github.com/wcandillon/react-native-skia">React Native Skia</a>, <a href="https://github.com/software-mansion/react-native-reanimated">Reanimated</a>, <a href="https://github.com/software-mansion/react-native-gesture-handler">Gesture Handler</a>, <a href="https://github.com/expo/expo">Expo</a>']}]}
+];

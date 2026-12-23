@@ -21,3 +21,5 @@ defaults:
 exclude:
   - liquid-glass
   - README.md
+  - LAB.md
+  - tools

@@ -1,43 +1,136 @@
----
-layout: default
----
-{% assign exps = site.experiments | sort: "number" | reverse %}
-<section class="hero wrap">
-  <p class="eyebrow">UI experiments, kept alive</p>
-  <h1 class="hero-title">UI 실험실</h1>
-  <p class="lede">만들어 본 UI를 서랍에 넣어 둡니다. 서랍을 열면 캡처가 아니라 실제로 도는 화면이 들어 있습니다.</p>
-  <p class="tally"><span>실험 <strong>{{ site.experiments.size }}</strong></span><span>화면 <strong>{{ site.posts.size }}</strong></span><span><time datetime="{{ site.time | date: '%Y-%m-%d' }}">{{ site.time | date: "%Y.%m.%d" }}</time> 갱신</span></p>
-</section>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI 실험실</title>
+<meta name="description" content="A cabinet of UI experiments. Open a drawer and try it.">
+<meta property="og:title" content="UI 실험실">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#17191b">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@200&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbit:wght@400&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Diphylleia:wght@400&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandiflora+One:wght@400&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Moirai+One:wght@400&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One:wght@400&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@200&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Song+Myung:wght@400&text=UI%20%EC%8B%A4%ED%97%98%EC%8B%A4&display=block">
+<style>
+:root{--room:#17191b;--face:#1f2224;--face-hi:#272b2d;--edge:#34393b;--gap:#0d0e0f;--ink:#eceeec;--soft:#9ba3a3;
+ --pad:clamp(20px,3.2vw,48px);--slit:148px;--cw:20vw;--ease:cubic-bezier(.2,.85,.2,1);--ko:"Pretendard Variable",Pretendard,sans-serif;--la:"Bricolage Grotesque",var(--ko)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--room);color:var(--ink);font:400 16px/1.6 var(--ko);word-break:keep-all;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+.head{position:relative}
+h1{margin:0;font-weight:400}
+/* 제목 1: 다섯 글자가 아래 다섯 칸 위에 하나씩 */
+.t1 h1{display:grid;grid-template-columns:repeat(5,1fr);height:clamp(148px,23vw,390px);align-items:center}
+.t1 h1 i{font-style:normal;display:grid;place-items:center;height:100%;overflow:hidden;font-size:clamp(62px,15vw,256px);line-height:1;cursor:default}
+.t1 h1 b{grid-area:1/1;font-weight:400;visibility:hidden;transform:translateY(1.35em)}
+.t1 h1 b.on{visibility:visible;transform:none;transition:transform .8s var(--ease)}.t1 h1 b.out{visibility:hidden;transform:translateY(-1.35em);transition:transform .8s var(--ease),visibility 0s .8s}
+/* 서랍 하나: 틈(.in) 아래에 앞판(.face) */
+.dr{position:relative;background:var(--gap)}
+.in{position:relative;height:0;overflow:hidden;transition:height .8s var(--ease)}
+.ready .in{height:var(--h,var(--slit))}
+.dr:not(.open):hover .in{height:calc(var(--h,var(--slit)) + 26px)}
+.dr.open .in{height:var(--full)!important}
+.in::after{content:"";position:absolute;inset:0 0 auto;height:26px;background:linear-gradient(#0009,#0000);pointer-events:none;z-index:3}
+.face{display:grid;grid-template-columns:clamp(64px,8.6vw,132px) minmax(0,1fr) auto auto;gap:0 24px;align-items:center;width:100%;min-height:92px;padding:0 var(--pad);border:0;border-top:1px solid var(--edge);border-bottom:1px solid var(--gap);background:var(--face);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .25s}
+.face:hover,.open .face{background:var(--face-hi)}
+.no{font:350 30px/1 var(--la);font-stretch:80%;color:var(--soft);font-variant-numeric:tabular-nums}
+.t{font:550 30px/1.15 var(--la);letter-spacing:-.02em;font-stretch:88%}
+.t small{font:400 15px/1.5 var(--ko);letter-spacing:0;color:var(--soft);margin-left:18px}
+.v{color:var(--soft);font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pull{width:56px;height:8px;border-radius:4px;background:var(--gap);box-shadow:0 1px 0 var(--edge);transition:transform .5s var(--ease),background .25s}
+.face:hover .pull,.open .pull{background:var(--ink)}.open .pull{transform:scaleX(.5)}
+/* 다섯 화면: 닫히면 한 줄로 잘려 보이고 열리면 그대로 드러난다 */
+.five{display:flex;height:100%}
+.cell{position:relative;flex:0 0 var(--cw);height:100%;overflow:hidden;padding:0;border:0;background:none;color:inherit;font:inherit}
+.shot{position:absolute;left:0;top:0;width:var(--cw);height:var(--full);transform:translateY(calc(var(--h,var(--slit))/2 - var(--full)*.295));transition:transform .8s var(--ease)}
+.dr.open .shot{transform:none}
+.dr:not(.open):hover .shot{transform:translateY(calc(var(--h,var(--slit))/2 + 13px - var(--full)*.295))}
+.shot img{width:100%;height:100%;display:block;object-fit:cover}
+.shot iframe{position:absolute;left:0;top:0;width:320px;height:692px;border:0;transform-origin:0 0;opacity:0;transition:opacity .5s}
+.shot iframe.on{opacity:1}
+.dr:not(.open) .shot iframe{visibility:hidden;pointer-events:none}
+/* 만든 과정: 서랍을 열면 앞판 아래에 바로 펼쳐진다 */
+.note{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .8s var(--ease),visibility 0s .8s;background:var(--room)}
+.open .note{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .8s var(--ease)}
+.note>div{overflow:hidden;min-height:0}
+.open .face{position:sticky;top:0;z-index:5}
+.lead{margin:0;padding:44px var(--pad) 40px;font-size:clamp(20px,1.75vw,27px);line-height:1.6;letter-spacing:-.015em;max-width:34em}
+.vers{display:grid;grid-template-columns:repeat(var(--n,5),1fr)}
+.ver{padding:0 6px 48px var(--pad);font-size:15px;line-height:1.75;color:#b9c0bf}
+.ver h3{margin:0 0 10px;font:550 24px/1.2 var(--la);font-stretch:88%;color:var(--ink)}
+.ver p{margin:0 0 12px}.ver .left{color:var(--soft)}.ver .left b{color:var(--ink);font-weight:500}
+.more{display:grid;grid-template-columns:repeat(3,1fr);gap:32px clamp(28px,4vw,64px);padding:36px var(--pad) 56px;border-top:1px solid var(--edge);font-size:15px;line-height:1.75;color:#b9c0bf}
+.more h3{margin:0 0 6px;font:600 16px/1.5 var(--ko);color:var(--ink)}.more p{margin:0 0 8px}.more a,.foot a{text-decoration:underline;text-decoration-color:var(--soft);text-underline-offset:4px}
+.stage{position:absolute;left:0;top:50%;border:0;width:100%;height:var(--full);transform:translateY(-50%)}
+.lab{--h:var(--band,120px);--full:460px}.dr:not(.open) .stage{pointer-events:none}.lab .more{border-top:0;padding-top:0}
+.foot{padding:36px var(--pad) 56px;gap:24px;line-height:1.7;color:var(--soft);display:flex;justify-content:flex-end;font-size:15px}
+@media(max-width:760px){
+ :root{--slit:78px}.lab{--h:min(var(--band,120px),84px)}
+ .face{grid-template-columns:48px minmax(0,1fr) auto;gap:0 12px;min-height:84px;padding-block:14px}.pull{display:none}
+ .no{font-size:22px;align-self:start;margin-top:3px}.t{font-size:23px}.t small{display:block;margin:2px 0 0}.v{font-size:14px;align-self:start;margin-top:4px}
+ .dr.shots .in{scrollbar-width:none}.dr.open.shots{--cw:74vw}.dr.open .in.sc{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory}.cell{scroll-snap-align:center}
+ .lead{padding-block:30px 32px}.vers,.more{grid-template-columns:1fr}.ver{padding:0 var(--pad) 28px;font-size:16px}.more{font-size:16px;padding-top:30px}
+}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<header class="head t1"><h1 id="h1">UI 실험실</h1></header>
+<main id="cab"></main>
+<noscript><p style="padding:24px var(--pad)">The drawers need JavaScript to open.</p></noscript>
+<footer class="foot"><a href="https://github.com/yuhaeun-la/yuhaeun-la.github.io">GitHub</a></footer>
+<script src="lab/experiments.js"></script>
+<script>
+/* 서랍 하나가 실험 하나다. 내용은 lab/experiments.js 에 있고, 넣는 규칙은 LAB.md 에 있다 */
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,narrow=()=>innerWidth<=760;
+const cab=document.getElementById('cab'),pad=n=>String(n).padStart(3,'0');
+const day=s=>new Date(s+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const face=e=>`<button class="face" data-drawer="${pad(e.no)}" aria-expanded="false"><span class="no">${pad(e.no)}</span><span class="t">${e.title}<small>${e.sub}</small></span><span class="v">${e.screens?e.screens.length+' versions':day(e.date)}</span><span class="pull"></span></button>`;
+const sec=n=>`<section><h3>${n.h}</h3>${n.p.map(x=>`<p>${x}</p>`).join('')}</section>`;
+const ref=r=>`After <a href="${r.url}">${r.title}</a> by ${r.by}.`+(r.via?` Seen on <a href="${r.via}">recent.design</a>.`:'');
+const drawer=e=>e.screens?
+ `<section class="dr shots" id="${e.key}" style="--n:${e.screens.length}"><div class="in sc"><div class="five">${e.screens.map(s=>`<div class="cell" data-src="${s.src}"><div class="shot"><img src="${s.img}" alt="${s.name} screen"></div></div>`).join('')}</div></div>${face(e)}<div class="note" lang="en"><div><p class="lead">${e.lead.join('<br>')}</p><div class="vers">${e.screens.map(s=>`<section class="ver"><h3>${s.name}</h3><p>${s.what}</p><p>${s.how}</p><p class="left"><b>To fix</b> ${s.fix}</p></section>`).join('')}</div><div class="more">${e.notes.map(sec).join('')}</div></div></div></section>`:
+ `<section class="dr lab" id="${e.key}"${e.band?` style="--band:${e.band}px"`:''}><div class="in" style="background:${e.bg}"><iframe class="stage" data-src="demos/${e.key}/" title="${e.title}, live" tabindex="-1"></iframe></div>${face(e)}<div class="note" lang="en"><div><p class="lead">${e.what}</p><div class="more">${sec({h:'How',p:[e.how]})}${sec({h:'To fix',p:[e.fix]})}${e.ref?sec({h:'Reference',p:[ref(e.ref)]}):''}</div></div></div></section>`;
+cab.innerHTML=[...window.LAB].sort((a,b)=>b.no-a.no).map(drawer).join('');
 
-<section class="wrap" aria-label="목차">
-  {% for exp in exps %}
-  {% assign items = site.posts | where: "experiment", exp.key | reverse %}
-  {% assign first_exp = forloop.first %}
-  <div class="bay">
-    <header class="bay-head">
-      <div>
-        <p class="eyebrow">Experiment {% if exp.number < 10 %}0{% endif %}{{ exp.number }} · <time datetime="{{ exp.date | date: '%Y-%m-%d' }}">{{ exp.date | date: "%Y.%m.%d" }}</time></p>
-        <h2 class="bay-title"><a href="{{ exp.url | relative_url }}">{{ exp.title }}</a></h2>
-      </div>
-      <p class="bay-sum">{{ exp.summary }} <a class="more" href="{{ exp.url | relative_url }}">한 번에 모아 보기<span aria-hidden="true"> →</span></a></p>
-    </header>
-    <div class="cabinet">
-      {% if items.size > 0 %}
-        {% for post in items %}
-          {% capture src %}{{ post.demo_src | default: '' }}{% endcapture %}
-          {% if post.demo %}{% capture src %}{{ '/demo/' | relative_url }}?design={{ post.demo }}&amp;embed=1&amp;scheme=dark{% endcapture %}{% endif %}
-          {% assign open = false %}{% if first_exp and forloop.first %}{% assign open = true %}{% endif %}
-          {% include drawer.html no=forloop.index title=post.title summary=post.summary thumb=post.thumb tags=post.tags src=src link=post.url hint=exp.hint open=open %}
-        {% endfor %}
-      {% else %}
-        {% for d in exp.demos %}
-          {% assign src = nil %}
-          {% if d.src %}{% capture src %}{{ d.src | relative_url }}{% endcapture %}{% endif %}
-          {% assign open = false %}{% if first_exp and forloop.first %}{% assign open = true %}{% endif %}
-          {% include drawer.html no=forloop.index title=d.title summary=d.summary thumb=d.thumb tags=d.tags src=src video=d.video image=d.image link=d.link hint=exp.hint open=open %}
-        {% endfor %}
-      {% endif %}
-    </div>
-  </div>
-  {% endfor %}
-</section>
+/* 제목: 칸마다 어울리는 서체를 골라 두고 차례로 바꾼다. 두 '실'은 늘 다른 서체 */
+{const h1=document.getElementById('h1'),F={h:'200 1em Hahmlet',o:'400 1em Orbit',d:'400 1em Diphylleia',g:"400 1.08em 'Grandiflora One'",m:"400 1em 'Moirai One'",b:"400 .98em 'Bagel Fat One'",a:"200 1em 'Gothic A1'",s:"400 1em 'Song Myung'"},set=['mdhb','hbao','gobs','bhdm','dmga'];
+ h1.setAttribute('aria-label','UI 실험실');h1.innerHTML=[...'UI실험실'].map((c,i)=>`<i aria-hidden="true">${[...set[i]].map((k,j)=>`<b class="${j?'':'on'}" style="font:${F[k]};line-height:1">${c}</b>`).join('')}</i>`).join('');
+ const L=[...h1.children],next=e=>{const b=[...e.children],k=b.findIndex(x=>x.classList.contains('on'));b.forEach(x=>x.classList.remove('out'));b[k].classList.replace('on','out');b[(k+1)%b.length].classList.add('on')};
+ L.forEach(e=>e.onpointerenter=()=>next(e));let q=0;const od=[2,0,4,1,3];if(!calm)setInterval(()=>{if(!document.hidden&&!h1.matches(':hover'))next(L[od[q++%5]])},1900)}
+
+/* 휴대폰 화면 여러 개가 든 서랍: 넓은 화면은 열 때 전부 켜고, 좁은 화면은 보이는 하나만 켠다. 마우스가 닿으면 미리 불러 둔다 */
+function shots(d){const n=d.querySelectorAll('.cell').length,cells=[...d.querySelectorAll('.cell')],rail=d.querySelector('.in'),open=()=>d.classList.contains('open');
+ const at=()=>Math.round(rail.scrollLeft/Math.max(1,rail.scrollWidth-rail.clientWidth)*(n-1))||0;
+ const size=()=>{const w=document.documentElement.clientWidth,cw=narrow()&&open()?w*.74:w/n;d.style.setProperty('--cw',cw+'px');d.style.setProperty('--full',cw*1304/600+'px');d.querySelectorAll('iframe').forEach(f=>f.style.transform=`scale(${cw/320},${cw*1304/600/692})`)};
+ const play=(cell,solo)=>{if(solo)d.querySelectorAll('iframe').forEach(f=>cell.contains(f)||f.remove());if(cell.querySelector('iframe'))return;const f=document.createElement('iframe');f.title=cell.querySelector('img').alt+', live';f.src=cell.dataset.src;cell.querySelector('.shot').append(f);size();
+  f.onload=()=>{const t0=Date.now(),k=setInterval(()=>{let ok;try{ok=f.contentDocument.querySelector('canvas')}catch{}if(ok||Date.now()-t0>15000){clearInterval(k);if(ok)setTimeout(()=>f.classList.add('on'),900)}},120)}};
+ const warm=()=>narrow()?play(cells[at()],true):cells.forEach((c,i)=>setTimeout(()=>play(c),i*90));
+ d.onpointerenter=e=>{if(e.pointerType==='mouse')warm()};
+ let rs;rail.addEventListener('scroll',()=>{clearTimeout(rs);rs=setTimeout(()=>{if(narrow()&&open())play(cells[at()],true)},250)});
+ addEventListener('resize',size);size();
+ return{size,open:warm,close(){d.querySelectorAll('iframe').forEach(f=>f.remove());rail.scrollLeft=0}}}
+/* 무대 하나가 든 서랍: 닫혀 있으면 가운데 띠만 보인다. 화면 가까이 오면 불러오고, 벗어나면 멈춘다 */
+function stage(d){const f=d.querySelector('.stage');
+ new IntersectionObserver(x=>{const on=x[0].isIntersecting;if(on&&!f.getAttribute('src'))f.src=f.dataset.src;else f.contentWindow?.postMessage(on?'lab:play':'lab:pause','*')},{rootMargin:'300px'}).observe(d);
+ return{size(){},open(){f.tabIndex=0},close(){f.tabIndex=-1}}}
+function toggle(d){const was=d.classList.contains('open');
+ document.querySelectorAll('.dr.open').forEach(o=>{o.classList.remove('open');o.querySelector('.face').setAttribute('aria-expanded',false);o.lab.close();o.lab.size()});
+ if(!was){d.classList.add('open');d.querySelector('.face').setAttribute('aria-expanded',true);d.lab.size();d.lab.open();
+  setTimeout(()=>{const n=d.querySelector('.in').getBoundingClientRect(),room=innerHeight-n.height-d.querySelector('.face').offsetHeight;scrollTo({top:scrollY+n.top-Math.max(0,Math.min(24,room)),behavior:calm?'auto':'smooth'})},820)}
+ history.replaceState(null,'',was?location.pathname+location.search:'#'+d.id)}
+document.querySelectorAll('.dr').forEach(d=>{d.lab=d.classList.contains('shots')?shots(d):stage(d);d.querySelector('.face').onclick=()=>toggle(d);d.querySelector('.in').addEventListener('click',()=>d.classList.contains('open')||toggle(d))});
+{const h=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(h&&h.classList.contains('dr'))setTimeout(()=>toggle(h),400)}
+setTimeout(()=>document.body.classList.add('ready'),150);
+</script>
+</body>
+</html>
