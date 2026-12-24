@@ -2,3 +2,10 @@
 node_modules/
 _site/
 .jekyll-cache/
+
+# 작업 메모와 검토용 그림은 저장소에 넣지 않는다
+LAB.md
+notes/
+review/
+*.private.md
+compare*.jpg

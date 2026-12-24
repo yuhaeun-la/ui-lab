@@ -14,7 +14,7 @@ UI 실험을 모아 두는 서랍장입니다. 서랍을 열면 그 자리에서
 
 ## 새 실험 올리는 법
 
-실험 하나는 두 곳에 있습니다: 실제로 도는 화면 `demos/<key>/index.html` 과, 서랍 앞판과 메모를 적는 `lab/experiments.js` 의 항목 하나. 규격과 글 규칙, 검사 방법은 [LAB.md](LAB.md)에 있습니다.
+실험 하나는 두 곳에 있습니다: 실제로 도는 화면 `demos/<key>/index.html` 과, 서랍 앞판과 메모를 적는 `lab/experiments.js` 의 항목 하나.
 
 ```
 python3 tools/recent.py          # recent.design 에서 후보 찾기

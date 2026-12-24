@@ -1,4 +1,4 @@
-/* 실험 목록. 서랍 하나가 항목 하나다. 번호(no)가 큰 것이 위에 나온다. 넣는 규칙은 LAB.md 를 따른다 */
+/* 실험 목록. 서랍 하나가 항목 하나다. 번호(no)가 큰 것이 위에 나온다. */
 window.LAB=[
 {no:4,key:'fps',title:'12 fps',sub:'Smooth motion, choppy shapes',date:'2026-12-23',bg:'#070707',band:120,
  what:'Cut-paper posters you can drag. The cards glide at 60, the scissors only cut at 12.',
