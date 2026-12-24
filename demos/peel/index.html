@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Peel to activate</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#d6d4cd;overflow:hidden}
+#stage{position:fixed;inset:0;touch-action:none;cursor:grab;outline:none;-webkit-user-select:none;user-select:none}
+#stage.drag{cursor:grabbing}
+#stage.bare{cursor:default}
+canvas{display:block;width:100%;height:100%}
+#err{position:fixed;left:8px;bottom:8px;color:#f88;font:12px ui-monospace,monospace;white-space:pre-wrap;max-width:90vw}
+#tune{position:fixed;right:8px;top:8px;width:250px;max-height:calc(100vh - 16px);overflow:auto;background:#111c;color:#eee;font:12px/1.3 -apple-system,system-ui,sans-serif;padding:8px 10px;border-radius:8px;backdrop-filter:blur(8px);z-index:5}
+#tune label{display:grid;grid-template-columns:92px 1fr 40px;gap:6px;align-items:center;margin:2px 0}
+#tune input[type=range]{width:100%}
+#tune output{text-align:right;font-variant-numeric:tabular-nums;color:#bbb}
+#tune button{font:inherit;margin:6px 6px 0 0;padding:4px 8px;border-radius:5px;border:1px solid #666;background:#222;color:#eee;cursor:pointer}
+#tune textarea{width:100%;height:44px;margin-top:6px;background:#000;color:#9f9;border:0;font:11px ui-monospace,monospace;box-sizing:border-box}
+#perks{position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;font:500 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.15em;text-transform:uppercase;color:#17120f;transition:opacity .25s;--c:#f60}
+#perks.gone{opacity:0}
+#perks .h{color:rgba(23,18,15,.42);margin:0 0 9px 0;height:14px;position:relative}
+#perks .h span{position:absolute;left:0;top:0;white-space:nowrap;transition:opacity .18s,transform .18s}
+#perks .h .b{opacity:0;transform:translateY(5px);color:rgba(23,18,15,.9)}
+#perks.all .h .a{opacity:0;transform:translateY(-5px)}#perks.all .h .b{opacity:1;transform:none}
+#perks .r{position:relative;display:grid;grid-template-columns:6px 124px auto;align-items:center;column-gap:10px;height:24px;color:rgba(23,18,15,.36);transition:color .12s;white-space:nowrap}
+#perks .r::before{content:'';position:absolute;z-index:-1;left:-8px;right:-10px;top:2px;bottom:2px;border-radius:3px;background:var(--c);opacity:0;transform-origin:0 50%}
+#perks .r.on::before{animation:pkFlash .5s cubic-bezier(.2,.9,.3,1) both}
+#perks .r i{width:6px;height:6px;border-radius:50%;box-sizing:border-box;border:1.2px solid rgba(23,18,15,.36);transition:background .1s,border-color .1s,transform .3s cubic-bezier(.3,2.2,.5,1)}
+#perks .v{display:flex;color:rgba(23,18,15,.34);transition:color .15s}
+#perks .v .c{display:block;height:16px;line-height:16px;overflow:hidden}
+#perks .v .c span{display:block;white-space:pre;transition:transform .5s cubic-bezier(.2,1.45,.35,1)}
+#perks .r.on .v{color:rgba(23,18,15,.95)}
+#perks .r.on .v .c span{transform:translateY(-16px)}
+@media (prefers-reduced-motion:reduce){#perks .v .c span{transition:none}}
+#perks.row .v{display:none}
+@keyframes pkFlash{0%{opacity:.95;transform:scaleX(0)}45%{opacity:.85;transform:scaleX(1)}100%{opacity:0;transform:scaleX(1)}}
+#perks .r.on{color:rgba(23,18,15,.92)}#perks .r.on i{background:var(--c);border-color:var(--c);transform:scale(1.6)}
+#perks.row{display:flex;gap:16px;font-size:10px;letter-spacing:.1em}#perks.row .h{display:none}#perks.row .r{display:flex;gap:6px}
+</style>
+</head>
+<body>
+<div id="stage" tabindex="0" role="button" aria-label="Peel the film to activate the card"><canvas id="c"></canvas></div>
+<div id="perks" aria-hidden="true"><div class="h"><span class="a">INCLUDED</span><span class="b">ALL YOURS NOW</span></div>
+<div class="r"><i></i>Free shipping<span class="v" data-a="$4.90" data-b="$0"></span></div>
+<div class="r"><i></i>Early access<span class="v" data-a="0H" data-b="48H"></span></div>
+<div class="r"><i></i>2× points<span class="v" data-a="1×" data-b="2×"></span></div></div>
+<div id="err"></div>
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 R;uniform float uFsc,uWd;
+uniform sampler2D uUI,uInk;
+uniform vec4 uSc,uTab;uniform float uScR;
+uniform vec3 uPeel;uniform float uRc,uFilm;
+uniform float uHaze,uBlur,uVeil,uBack,uGloss,uSoft,uGlass,uLx,uLy,uWavy,uInkOp,uSh,uRim,uAir,uRoll;
+uniform float uOff,uSweep,uBgV,uFoil,uFoilSat,uShC,uBrush,uEdge,uInkH,uInkSh;uniform vec2 uLp;
+uniform vec3 uTabCol,uInkCol,uCardCol;uniform float uPar,uBandSh,uHide,uBloom;
+const float PI=3.14159265;
+
+float rr(vec2 p,vec2 c,vec2 h,float r){vec2 q=abs(p-c)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+uniform vec4 uBand;
+float tabD(vec2 q){return min(rr(q,uTab.xy,uTab.zw,6.),rr(q,uBand.xy,uBand.zw,2.5));}
+float filmD(vec2 q){return min(rr(q,uSc.xy,uSc.zw+3.5,uScR+3.),tabD(q));}
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
+float wn(vec2 q){return vn(q*.006)+.5*vn(q*.014+7.3);}
+vec2 wgrad(vec2 q){float e=5.;return vec2(wn(q+vec2(e,0))-wn(q-vec2(e,0)),wn(q+vec2(0,e))-wn(q-vec2(0,e)));}
+
+/* 방 안의 빛. s 는 반사 방향을 위에서 내려다본 좌표다 */
+float box(vec2 s,vec2 c,vec2 h,float e,float rot){s-=c;float cs=cos(rot),sn=sin(rot);s=vec2(cs*s.x+sn*s.y,-sn*s.x+cs*s.y);vec2 q=abs(s)-h;return (1.-smoothstep(-e,e,q.x))*(1.-smoothstep(-e,e,q.y));}
+vec3 env(vec3 r,float soft){
+  float up=clamp(r.z,0.,1.);vec2 s=r.xy/max(r.z,.06);
+  vec3 c=vec3(.085,.09,.10)*(.35+.65*up);
+  c+=vec3(1.,.985,.96)*2.3*box(s,vec2(uLx*.62,uLy*.2),vec2(.085,.62),soft,-.44);
+  c+=vec3(.78,.87,1.)*.85*box(s,vec2(-uLx*.5+.06,.1),vec2(.022,.7),soft*.6,-.44);
+  c+=vec3(.9,.93,1.)*1.5*box(s,vec2(1.1,-.2),vec2(.5,.9),.4,0.);
+  float rad=length(s),m=.72+.28*dot(s/max(rad,1e-4),normalize(vec2(uLx,uLy)+1e-4));
+  c+=vec3(1.,.99,.97)*uRoll*7.*m*smoothstep(.74,.86,rad)*(1.-smoothstep(1.02,1.16,rad));
+  c+=vec3(.8,.88,1.)*uRoll*.45*m*smoothstep(2.2,3.6,rad)*(1.-smoothstep(5.,9.,rad));
+  c+=vec3(.55,.57,.6)*.55*smoothstep(.55,0.,up);
+  return c;
+}
+
+/* 필름 한 겹. under 는 그 아래 색, ub 는 그 아래를 흐리게 본 색, q 는 필름이 펴져 있을 때의 자리 */
+vec3 film(vec3 under,vec3 ub,vec2 q,vec3 n,float lift,bool back,float cov,float lit,vec3 v){
+  if(cov<=0.)return under;
+  float graze=1./max(n.z,.22);
+  float hz=clamp((uHaze*(.5+.5*lift)+(back?uBack:0.))*graze,0.,.96);
+  vec3 c=mix(under,ub,hz)*mix(vec3(.985,.99,1.),vec3(.925,.945,.97),lift);
+  {float g=dot(c,vec3(.3,.59,.11));c=mix(c,vec3(g)*.5+vec3(.40,.41,.42),uHide*(back?.72:1.));}
+  float veil=(uVeil*(.5+.5*lift)+(back?uVeil*1.2:0.))*graze;
+  c+=veil*vec3(.86,.93,1.)*lit;
+  vec2 qi=q+(uLp-uSc.xy)/uSc.z*uPar*(back?-1.:1.);
+  vec4 ik=texture(uInk,qi/vec2(uWd,460.));
+  vec3 L=normalize(vec3(uLx,uLy,1.1));
+  float ndl=clamp(dot(n,L),0.,1.);
+  float ih=uInkH*(1.+lift*5.);
+  if(!back)c*=1.-textureLod(uInk,(qi+L.xy/L.z*ih)/vec2(uWd,460.),.6+ih*.3).r*uInkSh;
+  vec3 inkC=uInkCol*(.74+.36*ndl)*mix(.55,1.,lit);
+  float ia=ik.r*uInkOp*(back?.6:1.);
+  c=mix(c,inkC,ia);
+  float td=tabD(q),ta=smoothstep(.7,-.7,td);
+  if(!back)c*=1.-(1.-smoothstep(-1.,3.5,tabD(q+L.xy/L.z*(1.2+ih*.35))))*uBandSh*(1.-ta);
+  float onTab=smoothstep(.7,-.7,rr(q,uTab.xy,uTab.zw,6.));
+  vec3 tb0=mix(uInkCol,uTabCol,onTab),tc=back?mix(tb0,vec3(.95),.55)*.94:tb0;
+  tc*=(.66+.46*ndl)*mix(.55,1.,lit);
+  if(!back)tc=mix(tc,mix(vec3(.06,.06,.08),vec3(.99,.98,.96),onTab),ik.g);
+  c=mix(c,tc,ta);
+  vec3 nn=normalize(n+vec3(wgrad(q)*uWavy*(.1+.9*lift),0.));
+  float F=.045+.955*pow(1.-clamp(dot(nn,v),0.,1.),5.);
+  c+=env(reflect(-v,nn),uSoft)*F*uGloss*(back?.8:1.)*mix(.45,1.,lit)*(1.-ta*.6)*(1.-ia*.8);
+  float fd=filmD(q);
+  float ed=smoothstep(1.8,.2,abs(fd+1.))*(1.-ta);
+  c=c*(1.-ed*.16*lift)+ed*uRim*mix(.4,1.,lit);
+  return mix(under,c,cov);
+}
+
+/* 들린 부분(말린 곳과 그 위로 접힌 곳) 안쪽이면 양수 */
+float liftIn(vec2 p,vec2 d,float c,float Rc){
+  float s=dot(p,d)-c,sc=max(s,-Rc);
+  float u=sc>=0.?PI*Rc+sc:Rc*(PI-asin(clamp(-sc/Rc,0.,1.)));
+  return min(-filmD(p+(-u-sc)*d),s+Rc);
+}
+
+void main(){
+  vec2 p0=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)*uFsc,TS=vec2(uWd,460.),p=p0-vec2(uOff,0.);
+  float aa=uFsc;
+  /* 바닥 */
+  vec2 lb=p0-vec2(uWd*.5+uLx*900.,230.+uLy*700.);
+  vec3 col=vec3(uBgV)*vec3(1.,.985,.955)*(.84+.22*exp(-dot(lb,lb)/(2.*900.*900.)));
+  float cd=rr(p,uSc.xy,uSc.zw,uScR),cardM=smoothstep(aa,-aa,cd);
+  {vec2 dc=p-uSc.xy;float halo=exp(-dot(dc,dc)/(2.*430.*430.));col=mix(col,col*mix(vec3(1.),uCardCol*1.25+.18,.9),uBloom*halo*.75);}
+  float sh=(1.-smoothstep(-12.,58.,rr(p-vec2(9.,22.),uSc.xy,uSc.zw,uScR)))*.30+(1.-smoothstep(-3.,10.,rr(p-vec2(1.5,5.),uSc.xy,uSc.zw,uScR)))*.30;
+  col*=1.-sh*uShC;
+  /* 카드. 가로로 결을 낸 금속이라 빛이 세로 띠로 맺히고, 새긴 선은 그 띠가 지날 때만 드러난다 */
+  vec3 tx=texture(uUI,p/TS).rgb;float eng=texture(uInk,p/TS).b;
+  vec2 rel=p-uLp;float bx=rel.x/uSc.z+rel.y/uSc.z*.22;
+  float streak=vn(vec2(p.x*.012,p.y*2.4))*.6+vn(vec2(p.x*.04+9.,p.y*6.))*.4;
+  float band=exp(-bx*bx/(2.*.46*.46)),hot=exp(-bx*bx/(2.*.085*.085));
+  vec3 card=tx*(.6+.8*band*(.84+.32*streak)*uBrush)+vec3(.86,.92,1.)*hot*uBrush*.085*(.45+streak);
+  vec3 hol=.5+.5*cos(6.2832*(dot(p-uSc.xy,vec2(.8,.6))*.0046+length(rel)*.0036+vec3(0.,.33,.67)));
+  float sw=exp(-pow((dot(p-uSc.xy,vec2(.94,.34))/uSc.z-uSweep)*3.4,2.));
+  card+=eng*mix(vec3(1.),hol*1.6,uFoilSat)*(.035+.42*band*uFoil+sw*.5)+sw*.07;
+  vec2 gn=normalize(vec2(rr(p+vec2(1.,0.),uSc.xy,uSc.zw,uScR)-rr(p-vec2(1.,0.),uSc.xy,uSc.zw,uScR),rr(p+vec2(0.,1.),uSc.xy,uSc.zw,uScR)-rr(p-vec2(0.,1.),uSc.xy,uSc.zw,uScR))+1e-5);
+  float bv=smoothstep(2.4,.2,-cd),fc2=dot(gn,normalize(vec2(uLx,uLy)+1e-4));
+  card=card*(1.-bv*.35*(.5-.5*fc2))+bv*.30*uEdge*max(fc2,0.);
+  card=mix(card,uTabCol*(.55+.45*max(fc2,0.)),smoothstep(1.3,.3,-cd)*uEdge*.9);
+  col=mix(col,card,cardM);
+  vec3 v=normalize(vec3((uSc.xy-p)/900.,1.));
+  vec3 glass=env(reflect(-v,vec3(0,0,1)),.5)*.045*uGlass*cardM;
+  if(uFilm>.5){
+    vec2 d=uPeel.xy;float c=uPeel.z,Rc=max(uRc,.6);
+    float s=dot(p,d)-c;
+    vec3 L=normalize(vec3(uLx,uLy,1.1));
+    float w=3.+Rc*.9;
+    float lit=1.-uSh*smoothstep(-w,w,liftIn(p+L.xy/L.z*Rc*1.7,d,c,Rc));
+    lit*=1.-uSh*.55*smoothstep(-2.,2.5,liftIn(p+L.xy/L.z*2.,d,c,Rc))*step(s,-Rc*.5);
+    vec3 ub=mix(vec3(uBgV)*vec3(1.,.985,.955)*.9,textureLod(uUI,p/TS,uBlur).rgb*(.6+.8*band),smoothstep(6.,-6.,cd));
+    vec2 qA;vec3 nA;float liftA;
+    if(s>=0.){float e=exp(-s/uAir)*smoothstep(0.,10.,Rc);qA=p;nA=normalize(vec3(d*.55*e,1.));liftA=e;}
+    else{float ph=asin(clamp(-s/Rc,0.,1.));qA=p+(-Rc*ph-s)*d;nA=vec3(d*sin(ph),cos(ph));liftA=1.;}
+    float edge=smoothstep(-Rc-aa,-Rc+aa,s);
+    float covA=smoothstep(aa,-aa,filmD(qA))*edge;
+    vec2 qB;vec3 nB;
+    if(s>=0.){qB=p-(PI*Rc+2.*s)*d;nB=vec3(0,0,1);}
+    else{float ph=asin(clamp(-s/Rc,0.,1.));qB=p+(-Rc*(PI-ph)-s)*d;nB=vec3(-d*sin(ph),cos(ph));}
+    float covB=smoothstep(aa,-aa,filmD(qB))*edge;
+    col+=glass*(1.-covA*step(0.,s)*(1.-liftA));
+    col*=mix(1.,lit,mix(1.,.7,cardM));
+    col=film(col,ub,qA,nA,liftA,false,covA,s>=0.?lit:lit*.5,v);
+    col=film(col,mix(col,ub*mix(1.,lit,.7),.45),qB,nB,1.,true,covB,1.,v);
+  }else col+=glass;
+  col+=(h21(gl_FragCoord.xy)-.5)/255.;
+  o=vec4(col,1.);
+}
+</script>
+<script>
+(()=>{'use strict';
+/* 값 하나가 슬라이더 하나다. 이름이 u 로 시작하면 셰이더로 간다 */
+const PR=[
+ ['uRad','말리는 반지름',4,40,17.5,.5],['uHide','속을 가리는 정도',0,1,.82,.01],['uHaze','필름 뿌연 정도',0,1,0.45,.01],['uBlur','비치는 것 흐림',0,6,3,.1],['uVeil','들뜬 곳 밝기',0,.25,0.065,.005],
+ ['uBack','뒷면 뿌연 정도',0,.8,0.04,.01],['uAir','들뜬 폭',4,80,6,1],['uGloss','필름 반사 세기',0,4,0.85,.05],['uSoft','반사 가장자리',.02,.8,0.17,.01],
+ ['uGlass','카드 은은한 광',0,3,0.5,.05],['uLx','조명 좌우',-1,1,-0.45,.01],['uLy','조명 상하',-1,1,-0.61,.01],['uWavy','필름 울기',0,3,0.7,.05],
+ ['uInkOp','인쇄 진하기',0,1,0.85,.01],['uInkH','인쇄가 뜬 높이',0,8,2.4,.1],['uInkSh','인쇄 그림자',0,1,0.5,.01],['uPar','인쇄 어긋남',0,6,2.2,.1],['uSh','필름 그림자',0,1,0.6,.01],['uRim','필름 테두리',0,.4,0.08,.01],['uRoll','말린 곳 빛 줄',0,3,0.7,.05],
+ ['uBrush','금속 결의 빛',0,2,0.8,.02],['uFoil','새긴 선 세기',0,3,0.25,.05],['uFoilSat','새긴 선 무지개',0,1,0,.01],['uEdge','카드 옆면',0,1,0,.02],['uShC','카드 그림자',0,1.6,0.8,.05],['uBgV','바닥 밝기',.08,1,0.84,.01],
+ ['cHue','카드 색',0,360,16,1],['cSat','카드 채도',0,70,92,1],['cLum','카드 밝기',4,60,53,.5],['iHue','손잡이 색',0,360,356,1],['iWhite','띠 흰색 정도',0,1,1,.01],['tabDark','손잡이 검정 정도',0,1,1,.01],
+ ['band','띠 굵기',0,2,1,.02],['uBandSh','띠 그림자',0,1,.22,.01],['stick','끌 때 버티는 정도',0,1,.25,.01],['peel','벗긴 정도',0,1,0,.001],['ang','당기는 각도',-40,40,-1,1]];
+const V={};PR.forEach(r=>V[r[0]]=r[4]);
+const Q=new URLSearchParams(location.search),tune=Q.has('tune');
+(Q.get('tune')||'').split(';').forEach(s=>{const[k,v]=s.split('=');if(k in V&&isFinite(+v)&&v!=='')V[k]=+v});
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const stage=document.getElementById('stage'),cv=document.getElementById('c'),errEl=document.getElementById('err');
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false});
+const uiC=document.createElement('canvas'),inkC=document.createElement('canvas');
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const MONO='"Geist Mono",ui-monospace,monospace';
+let prog=null,U={},texUI,texInk,W=0,H=0,dpr=1,fsc=1,Wd=1440,L=null;
+
+function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))errEl.textContent=gl.getShaderInfoLog(s);return s}
+function init(){
+ if(!gl){errEl.textContent='WebGL2 is not available';return}
+ prog=gl.createProgram();
+ gl.attachShader(prog,sh(gl.VERTEX_SHADER,'#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0,1);}'));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent));
+ gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){errEl.textContent+=gl.getProgramInfoLog(prog);prog=null;return}
+ gl.useProgram(prog);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+ const a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+ ['R','uFsc','uWd','uUI','uInk','uSc','uTab','uScR','uPeel','uRc','uFilm','uTabCol','uInkCol','uCardCol','uBloom','uOff','uSweep','uLp','uBand'].concat(PR.map(r=>r[0]).filter(k=>k[0]==='u')).forEach(k=>U[k]=gl.getUniformLocation(prog,k));
+ texUI=gl.createTexture();texInk=gl.createTexture();
+}
+function upload(tex,canvas,mip){
+ gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ if(mip){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+}
+function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return[f(0),f(8),f(4)]}
+
+/* ---------- 자리 잡기 (단위는 무대 높이를 460 으로 본 px) ---------- */
+function layout(){
+ W=stage.clientWidth||innerWidth;H=stage.clientHeight||innerHeight;dpr=Math.min(2,devicePixelRatio||1);
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);fsc=460/H;Wd=W*fsc;
+ const small=Wd<760,w=small?Math.min(440,Wd-70):452,h=Math.round(w/1.586),cx=Math.round(Wd/2-12),x0=cx-w/2,y0=230-h/2;
+ L={small,card:{x0,y0,x1:x0+w,y1:y0+h,r:Math.round(w*.037),w,h},tab:{x:x0+w+4+12,y:230,hw:19,hh:14}};
+ L.two=false;L.bandH=Math.max(10,11.5*w/452);
+ L.G={x:L.tab.x+L.tab.hw,y:L.tab.y};
+ const c=L.card,t=L.tab;
+ L.pts=[[c.x0-4,c.y0-4],[c.x1+4,c.y0-4],[c.x0-4,c.y1+4],[c.x1+4,c.y1+4],[t.x+t.hw,t.y-t.hh],[t.x+t.hw,t.y+t.hh]];
+ L.corners=[[0,0],[Wd,0],[0,460],[Wd,460]];
+ L.home={x:c.x0+c.w*.3,y:c.y0+c.h*.2};
+ {const el=perksEl,k=1/fsc,side=Wd-c.x1>300;el.classList.toggle('row',!side);el.style.transform=`scale(${k})`;
+  if(side){el.style.left=(c.x1+84)*k+'px';el.style.top=(230-49)*k+'px'}else{el.style.left=Math.max(8,(c.x0+c.x1)/2-158)*k+'px';el.style.top=(c.y1+32)*k+'px'}}
+ if(prog){gl.viewport(0,0,cv.width,cv.height);drawUI();drawInk()}
+ dirty=true;
+}
+/* 혜택 목록: 벗기는 만큼 하나씩 켜지고, 다 벗기면 모두 내 것이 된다 */
+const perksEl=document.getElementById('perks'),perkRows=[...perksEl.querySelectorAll('.r')];let perkN=-1,perkGone=null;
+/* 값은 글자마다 따로 굴러서 바뀐다 */
+perksEl.querySelectorAll('.v').forEach(v=>{const A=v.dataset.a,B=v.dataset.b,n=Math.max(A.length,B.length);for(let i=0;i<n;i++){const c=document.createElement('span'),t=document.createElement('span');c.className='c';t.textContent=(A[i]||' ')+'\n'+(B[i]||' ');t.style.transitionDelay=i*45+'ms';c.append(t);v.append(c)}});
+function syncPerks(){
+ const n=active?3:film==='on'?(()=>{const f=peelNow().frac;return f>.7?3:f>.4?2:f>.12?1:0})():0,gone=!!swap;
+ if(n!==perkN){perkN=n;perkRows.forEach((r,i)=>{r.classList.toggle('on',i<n)})}
+ perksEl.classList.toggle('all',active);
+ if(gone!==perkGone){perkGone=gone;perksEl.classList.toggle('gone',gone)}
+}
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function spaced(g,text,x,y,track,align){let w=0;for(const ch of text)w+=g.measureText(ch).width+track;w-=track;let cx=align==='right'?x-w:align==='center'?x-w/2:x;g.textAlign='left';for(const ch of text){g.fillText(ch,cx,y);cx+=g.measureText(ch).width+track}return w}
+
+/* ---------- 카드 앞면 ---------- */
+let active=false,serial=128,sinceN=0,sinceT=0,bloom=0;
+const SINCE=(()=>{const d=new Date(),m=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()];return`SINCE ${d.getDate()} ${m} ${d.getFullYear()}`})();
+function drawUI(){
+ uiC.width=cv.width;uiC.height=cv.height;const g=uiC.getContext('2d'),k=cv.height/460;g.setTransform(k,0,0,k,0,0);
+ const c=L.card,pad=L.small?20:30,bg=Math.round(V.uBgV*255);
+ g.fillStyle=`rgb(${bg},${Math.round(bg*.985)},${Math.round(bg*.955)})`;g.fillRect(0,0,Wd,460);
+ rrect(g,c.x0,c.y0,c.w,c.h,c.r);g.fillStyle=`hsl(${V.cHue} ${V.cSat}% ${V.cLum}%)`;g.fill();
+ g.textBaseline='alphabetic';const u=c.w/452,pd=26*u,dk=V.cLum>36,ink=a=>dk?`rgba(22,10,4,${a})`:`rgba(255,255,255,${a})`;
+ g.fillStyle=ink(.88);g.font=`600 ${17*u}px Geist,system-ui,sans-serif`;g.textAlign='left';g.fillText('member',c.x0+pd-.5,c.y0+pd+12*u);
+ const fs=10.5*u;g.font=`500 ${fs}px ${MONO}`;
+ g.fillStyle=ink(.62);spaced(g,'NO. 0'+serial,c.x0+pd,c.y1-pd-(sinceN>0?16*u:0),1.7*u);
+ if(sinceN>0){g.fillStyle=ink(.9);spaced(g,SINCE.slice(0,sinceN),c.x0+pd,c.y1-pd,1.7*u)}
+ g.fillStyle=ink(active?.92:.5);
+ const tw=spaced(g,active?'ACTIVE':'INACTIVE',c.x1-pd,c.y1-pd,1.7*u,'right'),dx=c.x1-pd-tw-9*u,dy=c.y1-pd-3.8*u;
+ if(active){g.fillStyle=ink(.92);g.beginPath();g.arc(dx,dy,3.2*u,0,7);g.fill()}
+ else{g.strokeStyle=ink(.5);g.lineWidth=1.2*u;g.beginPath();g.arc(dx,dy,2.8*u,0,7);g.stroke()}
+ upload(texUI,uiC,true);
+}
+
+/* ---------- 빨강 채널은 필름에 인쇄된 글, 초록 채널은 손잡이의 화살표, 파랑 채널은 카드의 박 ---------- */
+function drawInk(){
+ inkC.width=cv.width;inkC.height=cv.height;const g=inkC.getContext('2d'),k=cv.height/460;g.setTransform(k,0,0,k,0,0);
+ g.fillStyle='#000';g.fillRect(0,0,Wd,460);g.globalCompositeOperation='lighter';
+ const c=L.card,t=L.tab,u=c.w/452,pd=26*u;
+ /* 띠 위의 글 (초록 채널) */
+ g.fillStyle=g.strokeStyle='#0f0';g.lineWidth=1.4*u;g.lineCap='round';g.lineJoin='round';g.font=`500 ${10.5*u}px ${MONO}`;g.textBaseline='alphabetic';
+ {const by=230+3.6*u;g.font=`500 ${Math.max(9.5,10.5*u)}px ${MONO}`;spaced(g,'PEEL TO ACTIVATE',c.x1-9*u,by,1.6*u,'right')}
+ g.lineWidth=1.8;g.beginPath();g.moveTo(t.x+6,t.y);g.lineTo(t.x-6,t.y);g.moveTo(t.x-1.5,t.y-4.5);g.lineTo(t.x-6,t.y);g.lineTo(t.x-1.5,t.y+4.5);g.stroke();
+ /* 카드에 새긴 선: 오른쪽 아래 바깥에서 퍼지는 가는 호 */
+ g.save();rrect(g,c.x0,c.y0,c.w,c.h,c.r);g.clip();g.strokeStyle='#00f';g.lineWidth=.8;g.globalAlpha=.9;
+ const ex=c.x1+c.w*.12,ey=c.y1+c.h*.34;
+ for(let r=c.h*.5;r<c.w*1.5;r+=15){g.beginPath();g.arc(ex,ey,r,0,7);g.stroke()}
+ g.restore();
+ upload(texInk,inkC,true);
+}
+
+/* ---------- 벗기기. M 은 손잡이가 지금 있는 자리, G 는 붙어 있을 때의 자리 ---------- */
+const M={x:0,y:0,vx:0,vy:0},T={x:0,y:0},Lp={x:0,y:0},ptr={on:false,x:0,y:0};
+let film='on',hold=null,auto=null,autoD=null,dirty=true,lastInput=-1e9,raf=0,last=0,paused=false,off=0,swap=null,sweep=3,clock=0;
+const D0=()=>{const a=V.ang*Math.PI/180;return{x:-Math.cos(a),y:Math.sin(a)}};
+const ext=(pts,dx,dy)=>{let mn=1e9,mx=-1e9;for(const p of pts){const q=p[0]*dx+p[1]*dy;if(q<mn)mn=q;if(q>mx)mx=q}return[mn,mx]};
+function effEnd(dx,dy){const[smin,smax]=ext(L.pts,dx,dy),stMax=ext(L.corners,dx,dy)[1];return stMax+smax-2*smin+70}
+function peelNow(){
+ const G=L.G;let vx=M.x-G.x,vy=M.y-G.y,len=Math.hypot(vx,vy),dx,dy;
+ if(len<1){const d=D0();dx=d.x;dy=d.y}else{dx=vx/len;dy=vy/len}
+ const raw=len*smooth(.05,.5,-dx),st=22*V.stick,e1=st>0?Math.max(0,raw-st*(1-Math.exp(-raw/st))):raw,eff=Math.max(0,e1+V.stick*1.8*Math.sin(e1/6.5)*smooth(0,30,e1)),rc=V.uRad*smooth(0,2.4*V.uRad,eff),[smin,smax]=ext(L.pts,dx,dy);
+ return{dx,dy,c:smin+(eff+Math.PI*rc)/2,rc,frac:(eff+Math.PI*rc)/2/(smax-smin),eff};
+}
+function setM(x,y){M.x=T.x=x;M.y=T.y=y;M.vx=M.vy=0}
+function peelAway(d){auto='peel';autoD=d;hold=null}
+function release(){
+ hold=null;const p=peelNow(),sp=M.vx*p.dx+M.vy*p.dy;
+ if(p.frac>.2||(sp>450&&p.frac>.07))peelAway({x:p.dx,y:p.dy});else{T.x=L.G.x;T.y=L.G.y}
+}
+function celebrate(){active=true;sweep=-1.5;sinceN=0;sinceT=.2;drawUI();dirty=true}
+function activate(){if(!active)celebrate();film='off';auto=null;cursor();demo.t=0;dirty=true}
+function newCard(){if(swap||film==='on')return;swap={ph:0,t:0}}
+function cursor(){stage.classList.toggle('bare',film!=='on')}
+const demo={on:false,t:0,ph:0};
+function demoStep(dt){
+ demo.t+=dt;if(swap)return;
+ if(film==='on'&&!auto&&!hold){if(demo.t>2.2){if(demo.ph%2===1)peelAway(D0());else{hold='demo';demo.t=0}}}
+ else if(hold==='demo'){const u=Math.min(1,demo.t/2.4),d=D0(),e=L.card.w*.5*Math.sin(Math.PI*u);T.x=L.G.x+d.x*e;T.y=L.G.y+d.y*e-14*Math.sin(Math.PI*u);if(u>=1){hold=null;demo.t=1.2;demo.ph++}}
+ else if(film==='off'&&demo.t>3.4){newCard();demo.ph++}
+}
+function step(dt){
+ const now=performance.now();clock+=dt;
+ if(!demo.on&&!RM.matches&&!hold&&V.peel===0&&now-lastInput>2500){demo.on=true;demo.t=film==='on'?0:1.5}
+ if(demo.on)demoStep(dt);
+ /* 빛의 자리: 손이 올라와 있으면 손을, 아니면 천천히 돈다 */
+ const hx=L.home.x+(RM.matches?0:Math.sin(clock*.55)*L.card.w*.32),hy=L.home.y+(RM.matches?0:Math.cos(clock*.4)*L.card.h*.22);
+ const tx=ptr.on?ptr.x-off:hx,ty=ptr.on?ptr.y:hy,kk=Math.min(1,dt*6);
+ if(Math.abs(tx-Lp.x)+Math.abs(ty-Lp.y)>.05){Lp.x+=(tx-Lp.x)*kk;Lp.y+=(ty-Lp.y)*kk;dirty=true}
+ if(sweep<2.9){sweep+=dt*2.6;dirty=true}
+ {const bt=active?1:0;if(Math.abs(bt-bloom)>.002){bloom+=(bt-bloom)*Math.min(1,dt*(active?2.2:6));dirty=true}}
+ if(active&&sinceN<SINCE.length){sinceT-=dt;if(sinceT<=0){sinceT=.045;sinceN++;drawUI();dirty=true}}
+ if(swap){swap.t+=dt;const far=L.card.x1+90,inFrom=Wd-L.card.x0+90;
+  if(swap.ph===0){const u=Math.min(1,swap.t/.55);off=-far*u*u;if(u>=1){swap.ph=1;swap.t=0;film='on';active=false;sinceN=0;serial++;setM(L.G.x,L.G.y);hold=null;auto=null;drawUI();cursor()}}
+  else{const u=Math.min(1,swap.t/.8),e=1-Math.pow(1-u,3);off=inFrom*(1-e);if(u>=1){off=0;swap=null;demo.t=0}}
+  dirty=true}
+ if(film!=='on')return;
+ let k=150-70*V.stick,c=24-6*V.stick;
+ if(auto==='peel'){const e=effEnd(autoD.x,autoD.y);T.x=L.G.x+autoD.x*e;T.y=L.G.y+autoD.y*e;k=62;c=15}
+ else if(!hold){k=120;c=22}
+ const n=3,h=dt/n;for(let i=0;i<n;i++){M.vx+=(k*(T.x-M.x)-c*M.vx)*h;M.vy+=(k*(T.y-M.y)-c*M.vy)*h;M.x+=M.vx*h;M.y+=M.vy*h}
+ const far=Math.hypot(T.x-M.x,T.y-M.y),sp=Math.hypot(M.vx,M.vy);
+ if(auto==='peel'&&!active&&peelNow().frac>=1)celebrate();
+ if(auto==='peel'&&far<6)activate();
+ if(far>.05||sp>.5)dirty=true;
+}
+function draw(){
+ if(!prog)return;dirty=false;
+ const s=L.card,t=L.tab,p=film==='on'?peelNow():{dx:-1,dy:0,c:0,rc:1},ic=hsl(V.iHue,96,57);
+ gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.uFsc,fsc/dpr);gl.uniform1f(U.uWd,Wd);
+ gl.uniform4f(U.uSc,(s.x0+s.x1)/2,(s.y0+s.y1)/2,s.w/2,s.h/2);gl.uniform1f(U.uScR,s.r);
+ gl.uniform4f(U.uTab,t.x,t.y,t.hw,t.hh);{const bx0=s.x0-3.5,bx1=t.x,bh=L.bandH*V.band;gl.uniform4f(U.uBand,(bx0+bx1)/2,t.y,(bx1-bx0)/2,bh)}gl.uniform3f(U.uPeel,p.dx,p.dy,p.c);gl.uniform1f(U.uRc,p.rc);gl.uniform1f(U.uFilm,film==='on'?1:0);
+ {const k=V.tabDark;ic[0]+=(.07-ic[0])*k;ic[1]+=(.07-ic[1])*k;ic[2]+=(.08-ic[2])*k}const cc=hsl(V.cHue,V.cSat,V.cLum);perksEl.style.setProperty('--c',`hsl(${V.cHue} ${V.cSat}% ${Math.min(V.cLum,50)}%)`);gl.uniform3f(U.uCardCol,cc[0],cc[1],cc[2]);gl.uniform1f(U.uBloom,bloom);
+ gl.uniform3f(U.uTabCol,ic[0],ic[1],ic[2]);const w=V.iWhite,ih0=hsl(V.iHue,96,57);gl.uniform3f(U.uInkCol,ih0[0]+(.97-ih0[0])*w,ih0[1]+(.97-ih0[1])*w,ih0[2]+(.95-ih0[2])*w);gl.uniform1f(U.uOff,off);gl.uniform1f(U.uSweep,sweep);gl.uniform2f(U.uLp,Lp.x,Lp.y);
+ PR.forEach(r=>{if(r[0][0]==='u'&&r[0]!=='uRad')gl.uniform1f(U[r[0]],V[r[0]])});
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texUI);gl.uniform1i(U.uUI,0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texInk);gl.uniform1i(U.uInk,1);
+ gl.drawArrays(gl.TRIANGLES,0,3);
+}
+function frame(t){raf=requestAnimationFrame(frame);const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;step(dt);syncPerks();if(dirty)draw()}
+function play(){if(paused||raf)return;last=performance.now();raf=requestAnimationFrame(frame)}
+function stop(){cancelAnimationFrame(raf);raf=0}
+function manual(){demo.on=false;lastInput=performance.now();film='on';active=false;sinceN=0;auto=null;swap=null;off=0;hold='manual';const d=D0(),e=effEnd(d.x,d.y)*V.peel;setM(L.G.x+d.x*e,L.G.y+d.y*e);drawUI();cursor();dirty=true}
+
+/* ---------- 입력 ---------- */
+let drag=null;
+function touched(){lastInput=performance.now();if(demo.on){demo.on=false;if(hold==='demo'){hold=null;T.x=L.G.x;T.y=L.G.y}}}
+const local=e=>{const r=stage.getBoundingClientRect();return{x:(e.clientX-r.left)*fsc,y:(e.clientY-r.top)*fsc}};
+stage.addEventListener('pointerdown',e=>{
+ if((e.pointerType==='mouse'&&e.button!==0)||drag||swap)return;touched();const p=local(e);
+ if(film==='on'){if(auto==='peel')return;auto=null;hold='user';drag={id:e.pointerId,ox:M.x-p.x,oy:M.y-p.y};T.x=M.x;T.y=M.y;stage.setPointerCapture(e.pointerId);stage.classList.add('drag')}
+});
+stage.addEventListener('pointermove',e=>{const p=local(e);ptr.on=true;ptr.x=p.x;ptr.y=p.y;if(film==='off')lastInput=performance.now(),demo.on=false;if(!drag||e.pointerId!==drag.id)return;touched();T.x=p.x+drag.ox;T.y=p.y+drag.oy});
+stage.addEventListener('pointerleave',()=>{ptr.on=false});
+function up(e){if(e.pointerType!=='mouse')ptr.on=false;if(!drag||e.pointerId!==drag.id)return;drag=null;stage.classList.remove('drag');touched();if(film==='on'&&hold==='user')release()}
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;const k=e.key;
+ if(k==='Enter'||k===' '){touched();if(film==='on'){if(!auto&&!swap)peelAway(D0())}else newCard()}
+ else if(k==='Escape'){touched();if(film==='on'){auto=null;hold=null;T.x=L.G.x;T.y=L.G.y}}
+ else return;e.preventDefault();
+});
+addEventListener('message',e=>{if(e.data==='lab:pause'){paused=true;stop()}else if(e.data==='lab:play'){paused=false;play()}});
+let rz=0;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{layout();swap=null;off=0;if(film==='on'&&!hold&&!auto)setM(L.G.x,L.G.y);if(V.peel>0)manual()})});
+
+init();layout();setM(L.G.x,L.G.y);Lp.x=L.home.x;Lp.y=L.home.y;if(V.peel>0)manual();
+if(document.fonts&&document.fonts.load)Promise.all([document.fonts.load(`500 21px ${MONO}`,'No. 000 128'),document.fonts.load(`400 15px ${MONO}`,'No.'),document.fonts.load('600 16px Geist','member'),document.fonts.load(`500 11px ${MONO}`,'PEEL TO ACTIVATE')]).then(()=>{if(prog){drawUI();drawInk();dirty=true;if(!raf)draw()}}).catch(()=>{});
+play();
+
+/* ---------- 조정판 (?tune 일 때만) ---------- */
+if(tune){window.__card=()=>({film,auto,hold,active,serial,swap:!!swap,x:M.x,y:M.y,gx:L.G.x,gy:L.G.y});const el=document.createElement('div');el.id='tune';document.body.append(el);const outs={},ins={};
+ ['pointerdown','pointermove','pointerup','keydown'].forEach(n=>el.addEventListener(n,e=>e.stopPropagation()));
+ const str=()=>PR.map(r=>r[0]+'='+(+V[r[0]].toFixed(4))).join(';');
+ PR.forEach(r=>{const[k,label,mn,mx,,st]=r,lab=document.createElement('label'),i=document.createElement('input'),o2=document.createElement('output');
+  i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=V[k];o2.textContent=V[k];lab.append(label,i,o2);el.append(lab);outs[k]=o2;ins[k]=i;
+  i.addEventListener('input',()=>{V[k]=+i.value;o2.textContent=i.value;ta.value=str();if(k[0]==='c'||k==='uBgV')drawUI();if(k==='peel'||(k==='ang'&&V.peel>0))manual();dirty=true})});
+ const mk=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;el.append(b);return b};
+ const setPeel=v=>{V.peel=v;ins.peel.value=v;outs.peel.textContent=v;if(v>0)manual();else{hold=null;auto=null;swap=null;off=0;film='on';active=false;sinceN=0;setM(L.G.x,L.G.y);drawUI();cursor();dirty=true}};
+ mk('붙음',()=>setPeel(0));mk('조금',()=>setPeel(.06));mk('반',()=>setPeel(.16));mk('벗김',()=>{setPeel(0);activate();lastInput=performance.now()});mk('시연',()=>{setPeel(0);lastInput=-1e9});
+ mk('값 복사',()=>{ta.select();navigator.clipboard&&navigator.clipboard.writeText(ta.value)});
+ const ta=document.createElement('textarea');ta.readOnly=true;ta.value=str();el.append(ta);
+}
+})();
+</script>
+</body>
+</html>
